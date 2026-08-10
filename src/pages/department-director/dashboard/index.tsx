@@ -6,7 +6,7 @@ import { Text } from "@/ui/typography";
 import { useStaffInfo } from "@/store/staffStore";
 import { useCurrentUserDepartment } from "@/hooks/use-current-user-department";
 import { useNavigate } from "react-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Progress } from "@/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ui/table";
 import { ScrollArea } from "@/ui/scroll-area";
@@ -16,6 +16,8 @@ import projectService, { type Project } from "@/api/services/projectService";
 import staffService, { type StaffUser } from "@/api/services/staffService";
 import { toast } from "sonner";
 import { useCurrencyFormat } from "@/hooks/use-currency-format";
+import { useDashboardRefresh } from "@/hooks/use-dashboard-refresh";
+import { portalPath, usePortalBasePath } from "@/hooks/use-portal-base-path";
 import {
 	CostDonutChart,
 	ComparisonBarChart,
@@ -37,21 +39,17 @@ export default function DepartmentDirectorDashboard() {
 	const { departmentId, departmentName, hasDepartment } = useCurrentUserDepartment();
 	const { formatCurrency } = useCurrencyFormat();
 	const navigate = useNavigate();
+	const portalBase = usePortalBasePath();
 	const [department, setDepartment] = useState<any>(null);
 	const [projects, setProjects] = useState<Project[]>([]);
 	const [teamMembers, setTeamMembers] = useState<StaffUser[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [staffInfo, setStaffInfo] = useState<any>(staff);
 
-	useEffect(() => {
-		loadDashboardData();
-	}, [departmentId, departmentName]);
-
-	const loadDashboardData = async () => {
+	const loadDashboardData = useCallback(async () => {
 		try {
 			setIsLoading(true);
-			
-			// Load department data
+
 			if (hasDepartment && departmentId) {
 				try {
 					const deptResponse = await departmentService.getDepartmentById(departmentId);
@@ -63,7 +61,6 @@ export default function DepartmentDirectorDashboard() {
 				}
 			}
 
-			// Load projects filtered by department
 			const projectParams: any = { limit: 100 };
 			if (hasDepartment && departmentId) {
 				projectParams.departmentId = departmentId;
@@ -73,11 +70,9 @@ export default function DepartmentDirectorDashboard() {
 
 			const projectsResponse = await projectService.getProjects(projectParams);
 			if (projectsResponse.success && projectsResponse.data) {
-				const projectsData = Array.isArray(projectsResponse.data) ? projectsResponse.data : [];
-				setProjects(projectsData);
+				setProjects(Array.isArray(projectsResponse.data) ? projectsResponse.data : []);
 			}
 
-			// Load staff filtered by department
 			const staffParams: any = { limit: 100 };
 			if (hasDepartment && departmentId) {
 				staffParams.department = departmentId.toString();
@@ -95,25 +90,42 @@ export default function DepartmentDirectorDashboard() {
 		} finally {
 			setIsLoading(false);
 		}
-	};
+	}, [departmentId, departmentName, hasDepartment]);
+
+	useDashboardRefresh(loadDashboardData);
+
+	useEffect(() => {
+		if (!staff || Object.keys(staff).length === 0) {
+			const storedStaffInfo = localStorage.getItem("staffInfo");
+			if (storedStaffInfo) {
+				try {
+					setStaffInfo(JSON.parse(storedStaffInfo));
+				} catch (e) {
+					console.error("Error parsing staff info:", e);
+				}
+			}
+		} else {
+			setStaffInfo(staff);
+		}
+	}, [staff]);
 
 	// Calculate KPIs from real data
 	const totalProjects = projects.length;
-	const activeProjects = projects.filter(p => 
-		p.status === 'ongoing' || p.status === 'planning' || p.status === 'near_completion'
+	const activeProjects = projects.filter(
+		(p) => p.status === "ongoing" || p.status === "planning" || p.status === "near_completion",
 	).length;
-	const completedProjects = projects.filter(p => p.status === 'completed').length;
-	const atRiskProjects = projects.filter(p => 
-		p.status === 'overdue' || p.priority === 'critical' || p.priority === 'high'
+	const completedProjects = projects.filter((p) => p.status === "completed").length;
+	const atRiskProjects = projects.filter(
+		(p) => p.status === "overdue" || p.priority === "critical" || p.priority === "high",
 	).length;
-	
+
 	const totalBudget = projects.reduce((sum, p) => sum + (p.budget || 0), 0);
 	const usedBudget = projects.reduce((sum, p) => sum + (p.spent || 0), 0);
 	const budgetUsagePercent = totalBudget > 0 ? (usedBudget / totalBudget) * 100 : 0;
-	
+
 	const totalStaff = teamMembers.length;
-	const activeStaff = teamMembers.filter(m => m.status === 'active').length;
-	
+	const activeStaff = teamMembers.filter((m) => m.status === "active").length;
+
 	// Mock deliverables count - will be replaced when deliverable service is available
 	const pendingDeliverables = 0;
 	const qualityIssues = 0;
@@ -152,7 +164,8 @@ export default function DepartmentDirectorDashboard() {
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Department Director Dashboard</h1>
 					<Text className="text-gray-600 mt-1">
-						Welcome back, {staffInfo?.firstName || staff?.firstName || 'Director'} {staffInfo?.lastName || staff?.lastName || ''} • {department?.name || 'Department'} Overview
+						Welcome back, {staffInfo?.firstName || staff?.firstName || "Director"}{" "}
+						{staffInfo?.lastName || staff?.lastName || ""} • {department?.name || "Department"} Overview
 					</Text>
 				</div>
 				<div className="flex items-center gap-3">
@@ -166,7 +179,7 @@ export default function DepartmentDirectorDashboard() {
 							{department.name}
 						</Badge>
 					)}
-					<Button variant="outline" onClick={() => navigate("/collaboration/messenger")}>
+					<Button variant="outline" onClick={() => navigate(portalPath(portalBase, "/collaboration/messenger"))}>
 						<Icon icon="solar:chat-round-dots-bold-duotone" size={16} className="mr-2" />
 						Messenger
 					</Button>
@@ -272,7 +285,11 @@ export default function DepartmentDirectorDashboard() {
 							color: "#10b981",
 						},
 					]}
-					currency={formatCurrency(0).replace(/[\d.,]/g, '').trim() || '$'}
+					currency={
+						formatCurrency(0)
+							.replace(/[\d.,]/g, "")
+							.trim() || "$"
+					}
 				/>
 
 				{/* Project Status Comparison */}
@@ -288,8 +305,8 @@ export default function DepartmentDirectorDashboard() {
 				<HorizontalBarChart
 					title="Projects by Status"
 					data={[
-						{ label: "Ongoing", value: projects.filter(p => p.status === 'ongoing').length },
-						{ label: "Planning", value: projects.filter(p => p.status === 'planning').length },
+						{ label: "Ongoing", value: projects.filter((p) => p.status === "ongoing").length },
+						{ label: "Planning", value: projects.filter((p) => p.status === "planning").length },
 						{ label: "Completed", value: completedProjects },
 						{ label: "At Risk", value: atRiskProjects },
 					]}
@@ -304,16 +321,18 @@ export default function DepartmentDirectorDashboard() {
 					title="Budget Utilization Trend"
 					historicalData={[
 						{ date: "Q1", value: usedBudget * 0.25 },
-						{ date: "Q2", value: usedBudget * 0.50 },
+						{ date: "Q2", value: usedBudget * 0.5 },
 						{ date: "Q3", value: usedBudget * 0.75 },
 					]}
-					predictedData={[
-						{ date: "Q4", value: usedBudget },
-					]}
+					predictedData={[{ date: "Q4", value: usedBudget }]}
 					historicalLabel="Actual"
 					predictedLabel="Forecast"
 					predictedValue={usedBudget}
-					unit={formatCurrency(0).replace(/[\d.,]/g, '').trim() || '$'}
+					unit={
+						formatCurrency(0)
+							.replace(/[\d.,]/g, "")
+							.trim() || "$"
+					}
 				/>
 
 				{/* Budget Usage Gauge */}
@@ -333,7 +352,10 @@ export default function DepartmentDirectorDashboard() {
 							label: "Budget Utilization",
 							current: usedBudget,
 							target: totalBudget,
-							unit: formatCurrency(0).replace(/[\d.,]/g, '').trim() || '$',
+							unit:
+								formatCurrency(0)
+									.replace(/[\d.,]/g, "")
+									.trim() || "$",
 							showTarget: true,
 						},
 						{
@@ -390,9 +412,9 @@ export default function DepartmentDirectorDashboard() {
 													<div className="flex items-center gap-2 mb-1">
 														<Text className="font-semibold">{project.name}</Text>
 														<Badge variant={getStatusBadgeVariant(project.status)}>
-															{project.status?.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase()) || "N/A"}
+															{project.status?.replace("_", " ").replace(/\b\w/g, (l) => l.toUpperCase()) || "N/A"}
 														</Badge>
-														{(project.priority === 'high' || project.priority === 'critical') && (
+														{(project.priority === "high" || project.priority === "critical") && (
 															<Badge variant="destructive">High Priority</Badge>
 														)}
 													</div>
@@ -439,7 +461,9 @@ export default function DepartmentDirectorDashboard() {
 							) : (
 								<div className="text-center py-8 text-muted-foreground">
 									<Text>Deliverables data will be available soon.</Text>
-									<Text variant="body2" className="mt-2">This feature is being integrated with the backend.</Text>
+									<Text variant="body2" className="mt-2">
+										This feature is being integrated with the backend.
+									</Text>
 								</div>
 							)}
 						</CardContent>
@@ -474,7 +498,8 @@ export default function DepartmentDirectorDashboard() {
 												<div className="flex items-center gap-3 flex-1">
 													<Avatar className="h-10 w-10">
 														<AvatarFallback>
-															{member.firstName?.[0] || ''}{member.lastName?.[0] || ''}
+															{member.firstName?.[0] || ""}
+															{member.lastName?.[0] || ""}
 														</AvatarFallback>
 													</Avatar>
 													<div className="flex-1">
@@ -492,8 +517,8 @@ export default function DepartmentDirectorDashboard() {
 											</div>
 										))}
 									</div>
-									<Button 
-										className="w-full mt-4" 
+									<Button
+										className="w-full mt-4"
 										variant="outline"
 										onClick={() => navigate("/department-director/team")}
 									>
@@ -519,14 +544,18 @@ export default function DepartmentDirectorDashboard() {
 										<Icon icon="solar:check-circle-bold-duotone" size={16} className="text-green-600" />
 										<Text className="text-sm">Compliance Status</Text>
 									</div>
-									<Badge variant="default" className="bg-green-600">95%</Badge>
+									<Badge variant="default" className="bg-green-600">
+										95%
+									</Badge>
 								</div>
 								<div className="flex items-center justify-between p-2 rounded-lg bg-blue-50">
 									<div className="flex items-center gap-2">
 										<Icon icon="solar:document-text-bold-duotone" size={16} className="text-blue-600" />
 										<Text className="text-sm">Standards Met</Text>
 									</div>
-									<Badge variant="default" className="bg-blue-600">12/13</Badge>
+									<Badge variant="default" className="bg-blue-600">
+										12/13
+									</Badge>
 								</div>
 								<div className="flex items-center justify-between p-2 rounded-lg bg-yellow-50">
 									<div className="flex items-center gap-2">
@@ -536,8 +565,8 @@ export default function DepartmentDirectorDashboard() {
 									<Badge variant="warning">Pending</Badge>
 								</div>
 							</div>
-							<Button 
-								className="w-full mt-4" 
+							<Button
+								className="w-full mt-4"
 								variant="outline"
 								onClick={() => navigate("/department-director/quality")}
 							>
@@ -554,11 +583,7 @@ export default function DepartmentDirectorDashboard() {
 									<Icon icon="solar:bell-bing-bold-duotone" size={20} />
 									Alerts & Notifications
 								</CardTitle>
-								<Button 
-									variant="ghost" 
-									size="sm"
-									onClick={() => navigate("/department-director/notifications")}
-								>
+								<Button variant="ghost" size="sm" onClick={() => navigate("/department-director/notifications")}>
 									View All
 								</Button>
 							</div>
@@ -567,26 +592,32 @@ export default function DepartmentDirectorDashboard() {
 							<ScrollArea className="h-64">
 								<div className="space-y-2">
 									{mockAlerts.map((alert) => (
-										<div 
+										<div
 											key={alert.id}
 											className={`p-3 rounded-lg border ${
-												alert.type === "urgent" ? "border-red-200 bg-red-50" :
-												alert.type === "warning" ? "border-yellow-200 bg-yellow-50" :
-												"border-blue-200 bg-blue-50"
+												alert.type === "urgent"
+													? "border-red-200 bg-red-50"
+													: alert.type === "warning"
+														? "border-yellow-200 bg-yellow-50"
+														: "border-blue-200 bg-blue-50"
 											}`}
 										>
 											<div className="flex items-start gap-2">
-												<Icon 
+												<Icon
 													icon={
-														alert.type === "urgent" ? "solar:danger-triangle-bold-duotone" :
-														alert.type === "warning" ? "solar:shield-warning-bold-duotone" :
-														"solar:info-circle-bold-duotone"
-													} 
-													size={16} 
+														alert.type === "urgent"
+															? "solar:danger-triangle-bold-duotone"
+															: alert.type === "warning"
+																? "solar:shield-warning-bold-duotone"
+																: "solar:info-circle-bold-duotone"
+													}
+													size={16}
 													className={
-														alert.type === "urgent" ? "text-red-600" :
-														alert.type === "warning" ? "text-yellow-600" :
-														"text-blue-600"
+														alert.type === "urgent"
+															? "text-red-600"
+															: alert.type === "warning"
+																? "text-yellow-600"
+																: "text-blue-600"
 													}
 												/>
 												<div className="flex-1">
@@ -607,4 +638,3 @@ export default function DepartmentDirectorDashboard() {
 		</div>
 	);
 }
-

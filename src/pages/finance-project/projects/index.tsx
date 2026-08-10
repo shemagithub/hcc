@@ -12,9 +12,11 @@ import { toast } from "sonner";
 import financeProjectService, { type ProjectFinancial } from "@/api/services/financeProjectService";
 import { TableActions } from "@/components/table-actions";
 import projectService from "@/api/services/projectService";
+import { useConfirm } from "@/components/confirm-dialog";
 
 export default function ProjectsPage() {
 	const navigate = useNavigate();
+	const { confirm } = useConfirm();
 	const [searchTerm, setSearchTerm] = useState("");
 	const [projects, setProjects] = useState<ProjectFinancial[]>([]);
 	const [loading, setLoading] = useState(true);
@@ -30,30 +32,31 @@ export default function ProjectsPage() {
 			const data = await financeProjectService.getProjects();
 			setProjects(data);
 		} catch (error: any) {
-			console.error('Error loading projects:', error);
-			toast.error(error.message || 'Failed to load projects');
+			console.error("Error loading projects:", error);
+			toast.error(error.message || "Failed to load projects");
 		} finally {
 			setLoading(false);
 		}
 	};
 
-	const filteredProjects = projects.filter(p => 
-		p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-		p.client.toLowerCase().includes(searchTerm.toLowerCase()) ||
-		p.department.toLowerCase().includes(searchTerm.toLowerCase())
+	const filteredProjects = projects.filter(
+		(p) =>
+			p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+			p.client.toLowerCase().includes(searchTerm.toLowerCase()) ||
+			p.department.toLowerCase().includes(searchTerm.toLowerCase()),
 	);
 
 	const handleViewProject = (project: ProjectFinancial) => {
 		// Find project by name or navigate to project details
-		navigate(`/projects/${project.id || project.projectId || ''}`);
+		navigate(`/projects/${project.id || project.projectId || ""}`);
 	};
 
 	const handleUpdateProject = (project: ProjectFinancial) => {
-		navigate(`/projects/${project.id || project.projectId || ''}?tab=edit`);
+		navigate(`/projects/${project.id || project.projectId || ""}?tab=edit`);
 	};
 
 	const handleDeleteProject = async (project: ProjectFinancial) => {
-		if (!confirm(`Are you sure you want to delete "${project.name}"? This action cannot be undone.`)) {
+		if (!(await confirm(`Are you sure you want to delete "${project.name}"? This action cannot be undone.`))) {
 			return;
 		}
 
@@ -63,12 +66,12 @@ export default function ProjectsPage() {
 			const projectId = project.id || project.projectId;
 			if (projectId) {
 				await projectService.deleteProject(projectId);
-				toast.success('Project deleted successfully');
+				toast.success("Project deleted successfully");
 				loadProjects(); // Reload the list
 			}
 		} catch (error: any) {
-			console.error('Error deleting project:', error);
-			toast.error(error.message || 'Failed to delete project');
+			console.error("Error deleting project:", error);
+			toast.error(error.message || "Failed to delete project");
 		} finally {
 			setIsDeleting(false);
 		}
@@ -79,9 +82,7 @@ export default function ProjectsPage() {
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Assigned Projects</h1>
-					<Text className="text-gray-600 mt-1">
-						Financial overview of projects assigned to your department
-					</Text>
+					<Text className="text-gray-600 mt-1">Financial overview of projects assigned to your department</Text>
 				</div>
 				<Button onClick={() => navigate("/finance-project/dashboard")}>
 					<Icon icon="solar:arrow-left-bold-duotone" size={16} className="mr-2" />
@@ -134,37 +135,46 @@ export default function ProjectsPage() {
 								</TableRow>
 							) : (
 								filteredProjects.map((project) => {
-								const spentPercent = (project.actual / project.budget) * 100;
-								return (
-									<TableRow key={project.id}>
-										<TableCell className="font-medium">{project.name}</TableCell>
-										<TableCell>{project.client}</TableCell>
-										<TableCell>{project.department}</TableCell>
-										<TableCell>${(project.budget / 1000).toFixed(0)}K</TableCell>
-										<TableCell>${(project.actual / 1000).toFixed(0)}K</TableCell>
-										<TableCell>${(project.remaining / 1000).toFixed(0)}K</TableCell>
-										<TableCell>
-											<div className="flex items-center gap-2">
-												<Progress value={project.progress} className="w-20 h-2" />
-												<span>{project.progress}%</span>
-											</div>
-										</TableCell>
-										<TableCell>
-											<Badge variant={project.health === "On Track" ? "default" : project.health === "Warning" ? "secondary" : "destructive"}>
-												{project.health}
-											</Badge>
-										</TableCell>
-										<TableCell className="text-right">
-											<TableActions
-												onView={() => handleViewProject(project)}
-												onUpdate={() => handleUpdateProject(project)}
-												onDelete={() => handleDeleteProject(project)}
-												isDeleting={isDeleting}
-											/>
-										</TableCell>
-									</TableRow>
-								);
-							}))}
+									const spentPercent = (project.actual / project.budget) * 100;
+									return (
+										<TableRow key={project.id}>
+											<TableCell className="font-medium">{project.name}</TableCell>
+											<TableCell>{project.client}</TableCell>
+											<TableCell>{project.department}</TableCell>
+											<TableCell>${(project.budget / 1000).toFixed(0)}K</TableCell>
+											<TableCell>${(project.actual / 1000).toFixed(0)}K</TableCell>
+											<TableCell>${(project.remaining / 1000).toFixed(0)}K</TableCell>
+											<TableCell>
+												<div className="flex items-center gap-2">
+													<Progress value={project.progress} className="w-20 h-2" />
+													<span>{project.progress}%</span>
+												</div>
+											</TableCell>
+											<TableCell>
+												<Badge
+													variant={
+														project.health === "On Track"
+															? "default"
+															: project.health === "Warning"
+																? "secondary"
+																: "destructive"
+													}
+												>
+													{project.health}
+												</Badge>
+											</TableCell>
+											<TableCell className="text-right">
+												<TableActions
+													onView={() => handleViewProject(project)}
+													onUpdate={() => handleUpdateProject(project)}
+													onDelete={() => handleDeleteProject(project)}
+													isDeleting={isDeleting}
+												/>
+											</TableCell>
+										</TableRow>
+									);
+								})
+							)}
 						</TableBody>
 					</Table>
 				</CardContent>
@@ -172,4 +182,3 @@ export default function ProjectsPage() {
 		</div>
 	);
 }
-

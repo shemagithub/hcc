@@ -4,37 +4,43 @@ import { Button } from "@/ui/button";
 import { Icon } from "@/components/icon";
 import { Text } from "@/ui/typography";
 import { useNavigate } from "react-router";
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Input } from "@/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ui/table";
 import { toast } from "sonner";
 import leaveRequestService, { type LeaveRequest } from "@/api/services/leaveRequestService";
+import { usePortalBasePath, portalPath } from "@/hooks/use-portal-base-path";
+import { useStaffInfo } from "@/store/staffStore";
+import {
+	calculateLeaveDays,
+	canManageLeaveStaff,
+	getLeaveStatusLabel,
+	getLeaveStatusVariant,
+	getLeaveTypeLabel,
+	summarizeLeaveStats,
+} from "@/utils/leave-utils";
 
 export default function EmployeeLeavePage() {
 	const navigate = useNavigate();
+	const portalBase = usePortalBasePath();
+	const staff = useStaffInfo();
+	const isManager = canManageLeaveStaff(staff);
 	const [searchTerm, setSearchTerm] = useState("");
 	const [typeFilter, setTypeFilter] = useState("all");
 	const [statusFilter, setStatusFilter] = useState("all");
 	const [requests, setRequests] = useState<LeaveRequest[]>([]);
 	const [isLoading, setIsLoading] = useState(false);
 
-	useEffect(() => {
-		loadRequests();
-	}, []);
-
-	const loadRequests = async () => {
+	const loadRequests = useCallback(async () => {
 		try {
 			setIsLoading(true);
-			const params: any = {
-				limit: 1000,
-			};
+			const params: { limit: number; status?: string; leaveType?: string } = { limit: 1000 };
+			if (statusFilter !== "all") params.status = statusFilter;
+			if (typeFilter !== "all") params.leaveType = typeFilter;
+
 			const response = await leaveRequestService.getLeaveRequests(params);
-			if (response.success && response.data) {
-				setRequests(Array.isArray(response.data) ? response.data : []);
-			} else {
-				setRequests([]);
-			}
+			setRequests(response.success && Array.isArray(response.data) ? response.data : []);
 		} catch (error: any) {
 			console.error("Error loading leave requests:", error);
 			toast.error(error.message || "Failed to load leave requests");
@@ -42,62 +48,24 @@ export default function EmployeeLeavePage() {
 		} finally {
 			setIsLoading(false);
 		}
-	};
+	}, [statusFilter, typeFilter]);
 
-	const filteredRequests = requests.filter(request => {
-		const matchesSearch = !searchTerm || 
+	useEffect(() => {
+		loadRequests();
+	}, [loadRequests]);
+
+	const filteredRequests = requests.filter((request) => {
+		const matchesSearch =
+			!searchTerm ||
 			request.reason?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-			request.staffName?.toLowerCase().includes(searchTerm.toLowerCase());
+			request.staffName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+			request.id?.toLowerCase().includes(searchTerm.toLowerCase());
 		const matchesType = typeFilter === "all" || request.leaveType === typeFilter;
 		const matchesStatus = statusFilter === "all" || request.status === statusFilter;
 		return matchesSearch && matchesType && matchesStatus;
 	});
 
-	const getTypeLabel = (type: string) => {
-		const typeMap: { [key: string]: string } = {
-			annual: "Annual Leave",
-			sick: "Sick Leave",
-			personal: "Personal Leave",
-			maternity: "Maternity Leave",
-			paternity: "Paternity Leave",
-			unpaid: "Unpaid Leave",
-			other: "Other"
-		};
-		return typeMap[type] || type;
-	};
-
-	const getStatusLabel = (status: string) => {
-		const statusMap: { [key: string]: string } = {
-			pending: "Pending",
-			approved: "Approved",
-			rejected: "Rejected",
-			cancelled: "Cancelled"
-		};
-		return statusMap[status] || status;
-	};
-
-	const getStatusVariant = (status: string) => {
-		switch (status) {
-			case 'approved':
-				return 'success';
-			case 'rejected':
-			case 'cancelled':
-				return 'destructive';
-			case 'pending':
-				return 'secondary';
-			default:
-				return 'secondary';
-		}
-	};
-
-	const calculateDays = (startDate: string, endDate: string): number => {
-		if (!startDate || !endDate) return 0;
-		const start = new Date(startDate);
-		const end = new Date(endDate);
-		const diffTime = Math.abs(end.getTime() - start.getTime());
-		const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1; // Include both start and end days
-		return diffDays;
-	};
+	const stats = summarizeLeaveStats(requests);
 
 	return (
 		<div className="space-y-6">
@@ -105,15 +73,58 @@ export default function EmployeeLeavePage() {
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Leave & Availability</h1>
 					<Text className="text-gray-600 mt-1">
-						Manage your leave requests and availability
+						{isManager
+							? "View your leave requests and manage team availability"
+							: "Manage your leave requests and availability"}
 					</Text>
 				</div>
 				<div className="flex items-center gap-3">
-					<Button onClick={() => navigate("/employee/leave/request")}>
+					{isManager && (
+						<Button variant="outline" onClick={() => navigate(portalPath(portalBase, "/leave/manage"))}>
+							<Icon icon="solar:users-group-rounded-bold-duotone" size={16} className="mr-2" />
+							Manage Team Leave
+						</Button>
+					)}
+					<Button onClick={() => navigate(portalPath(portalBase, "/leave/request"))}>
 						<Icon icon="solar:add-circle-bold-duotone" size={16} className="mr-2" />
 						Request Leave
 					</Button>
 				</div>
+			</div>
+
+			<div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+				<Card>
+					<CardHeader className="pb-2">
+						<CardTitle className="text-sm font-medium">My Requests</CardTitle>
+					</CardHeader>
+					<CardContent>
+						<div className="text-2xl font-bold">{stats.total}</div>
+					</CardContent>
+				</Card>
+				<Card>
+					<CardHeader className="pb-2">
+						<CardTitle className="text-sm font-medium">Pending</CardTitle>
+					</CardHeader>
+					<CardContent>
+						<div className="text-2xl font-bold text-amber-600">{stats.pending}</div>
+					</CardContent>
+				</Card>
+				<Card>
+					<CardHeader className="pb-2">
+						<CardTitle className="text-sm font-medium">Approved</CardTitle>
+					</CardHeader>
+					<CardContent>
+						<div className="text-2xl font-bold text-green-600">{stats.approved}</div>
+					</CardContent>
+				</Card>
+				<Card>
+					<CardHeader className="pb-2">
+						<CardTitle className="text-sm font-medium">Total Days</CardTitle>
+					</CardHeader>
+					<CardContent>
+						<div className="text-2xl font-bold">{stats.totalDays}</div>
+					</CardContent>
+				</Card>
 			</div>
 
 			<Card>
@@ -125,7 +136,7 @@ export default function EmployeeLeavePage() {
 						<div className="flex items-center gap-4">
 							<div className="flex-1">
 								<Input
-									placeholder="Search by reason or name..."
+									placeholder="Search by reason, ID, or name..."
 									value={searchTerm}
 									onChange={(e) => setSearchTerm(e.target.value)}
 								/>
@@ -161,6 +172,9 @@ export default function EmployeeLeavePage() {
 									</SelectContent>
 								</Select>
 							</div>
+							<Button variant="outline" onClick={loadRequests} disabled={isLoading}>
+								<Icon icon="solar:refresh-bold-duotone" size={16} />
+							</Button>
 						</div>
 					</div>
 
@@ -193,20 +207,20 @@ export default function EmployeeLeavePage() {
 									<TableRow key={request.id || request.dbId}>
 										<TableCell className="font-medium">{request.id}</TableCell>
 										<TableCell>
-											<Badge variant="secondary">{getTypeLabel(request.leaveType)}</Badge>
+											<Badge variant="secondary">{getLeaveTypeLabel(request.leaveType)}</Badge>
 										</TableCell>
 										<TableCell>
 											{request.startDate ? new Date(request.startDate).toLocaleDateString() : "N/A"}
 										</TableCell>
+										<TableCell>{request.endDate ? new Date(request.endDate).toLocaleDateString() : "N/A"}</TableCell>
 										<TableCell>
-											{request.endDate ? new Date(request.endDate).toLocaleDateString() : "N/A"}
+											<Text className="font-medium">
+												{request.totalDays || calculateLeaveDays(request.startDate, request.endDate)} days
+											</Text>
 										</TableCell>
 										<TableCell>
-											<Text className="font-medium">{request.totalDays || calculateDays(request.startDate, request.endDate)} days</Text>
-										</TableCell>
-										<TableCell>
-											<Badge variant={getStatusVariant(request.status)}>
-												{getStatusLabel(request.status)}
+											<Badge variant={getLeaveStatusVariant(request.status)}>
+												{getLeaveStatusLabel(request.status)}
 											</Badge>
 										</TableCell>
 										<TableCell>
@@ -219,12 +233,12 @@ export default function EmployeeLeavePage() {
 												onClick={() => {
 													const requestIdToUse = request.dbId || request.id;
 													if (requestIdToUse) {
-														navigate(`/employee/leave/${requestIdToUse}`);
+														navigate(portalPath(portalBase, `/leave/${requestIdToUse}`));
 													}
 												}}
 											>
 												<Icon icon="solar:eye-bold-duotone" className="h-4 w-4 mr-1" />
-												View Details
+												View
 											</Button>
 										</TableCell>
 									</TableRow>

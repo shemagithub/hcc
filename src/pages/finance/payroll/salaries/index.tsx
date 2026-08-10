@@ -96,9 +96,7 @@ export default function SalariesPage() {
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Staff Salaries</h1>
-					<Text className="text-gray-600 mt-1">
-						Manage staff salary payments and adjustments
-					</Text>
+					<Text className="text-gray-600 mt-1">Manage staff salary payments and adjustments</Text>
 				</div>
 				<Button onClick={() => navigate("/finance/payroll/salaries/process")}>
 					<Icon icon="solar:wallet-money-bold-duotone" size={18} className="mr-2" />
@@ -170,17 +168,22 @@ export default function SalariesPage() {
 							value={filters.search}
 							onChange={(e) => setFilters({ ...filters, search: e.target.value })}
 						/>
-						<Select value={filters.staffId || "all"} onValueChange={(value) => setFilters({ ...filters, staffId: value === "all" ? "" : value })}>
+						<Select
+							value={filters.staffId || "all"}
+							onValueChange={(value) => setFilters({ ...filters, staffId: value === "all" ? "" : value })}
+						>
 							<SelectTrigger>
 								<SelectValue placeholder="All Staff" />
 							</SelectTrigger>
 							<SelectContent>
 								<SelectItem value="all">All Staff</SelectItem>
-								{staff.map((s) => (
-									<SelectItem key={s.id} value={s.id?.toString() || ""}>
-										{s.firstName} {s.lastName}
-									</SelectItem>
-								))}
+								{staff
+									.filter((member) => member.id)
+									.map((member) => (
+										<SelectItem key={member.id} value={String(member.id)}>
+											{member.firstName} {member.lastName}
+										</SelectItem>
+									))}
 							</SelectContent>
 						</Select>
 						<Input
@@ -188,7 +191,10 @@ export default function SalariesPage() {
 							value={filters.paymentPeriod}
 							onChange={(e) => setFilters({ ...filters, paymentPeriod: e.target.value })}
 						/>
-						<Select value={filters.status || "all"} onValueChange={(value) => setFilters({ ...filters, status: value === "all" ? "" : value })}>
+						<Select
+							value={filters.status || "all"}
+							onValueChange={(value) => setFilters({ ...filters, status: value === "all" ? "" : value })}
+						>
 							<SelectTrigger>
 								<SelectValue placeholder="All Statuses" />
 							</SelectTrigger>
@@ -247,7 +253,9 @@ export default function SalariesPage() {
 													{payment.staffFirstName} {payment.staffLastName}
 												</Text>
 												{payment.staffEmail && (
-													<Text variant="body2" className="text-gray-500">{payment.staffEmail}</Text>
+													<Text variant="body2" className="text-gray-500">
+														{payment.staffEmail}
+													</Text>
 												)}
 											</div>
 										</TableCell>
@@ -258,9 +266,7 @@ export default function SalariesPage() {
 										<TableCell className="text-red-600">{formatCurrency(payment.taxes || 0)}</TableCell>
 										<TableCell className="font-semibold text-green-600">{formatCurrency(payment.netSalary)}</TableCell>
 										<TableCell>
-											<Badge variant={getStatusColor(payment.status) as any}>
-												{payment.status}
-											</Badge>
+											<Badge variant={getStatusColor(payment.status) as any}>{payment.status}</Badge>
 										</TableCell>
 										<TableCell>
 											<Button variant="outline" size="sm">

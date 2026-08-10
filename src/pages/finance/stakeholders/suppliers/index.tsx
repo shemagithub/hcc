@@ -106,9 +106,7 @@ export default function SuppliersPage() {
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Supplier Invoices</h1>
-					<Text className="text-gray-600 mt-1">
-						Manage supplier invoices and payments
-					</Text>
+					<Text className="text-gray-600 mt-1">Manage supplier invoices and payments</Text>
 				</div>
 				<Button onClick={() => navigate("/finance/stakeholders/suppliers/record")}>
 					<Icon icon="solar:document-add-bold-duotone" size={18} className="mr-2" />
@@ -163,7 +161,9 @@ export default function SuppliersPage() {
 						<Icon icon="solar:clock-circle-bold-duotone" size={20} className="text-orange-600" />
 					</CardHeader>
 					<CardContent>
-						<div className="text-2xl font-bold text-orange-600">{formatCurrency(stats.totalPending + stats.totalOverdue)}</div>
+						<div className="text-2xl font-bold text-orange-600">
+							{formatCurrency(stats.totalPending + stats.totalOverdue)}
+						</div>
 						<Text variant="body2" className="text-orange-600">
 							Awaiting payment
 						</Text>
@@ -185,20 +185,29 @@ export default function SuppliersPage() {
 							value={filters.supplierName}
 							onChange={(e) => setFilters({ ...filters, supplierName: e.target.value })}
 						/>
-						<Select value={filters.projectId || "all"} onValueChange={(value) => setFilters({ ...filters, projectId: value === "all" ? "" : value })}>
+						<Select
+							value={filters.projectId || "all"}
+							onValueChange={(value) => setFilters({ ...filters, projectId: value === "all" ? "" : value })}
+						>
 							<SelectTrigger>
 								<SelectValue placeholder="All Projects" />
 							</SelectTrigger>
 							<SelectContent>
 								<SelectItem value="all">All Projects</SelectItem>
-								{Array.isArray(projects) && projects.map((project) => (
-									<SelectItem key={project.id} value={project.id?.toString() || ""}>
-										{project.name}
-									</SelectItem>
-								))}
+								{Array.isArray(projects) &&
+									projects
+										.filter((project) => project.id != null && project.id !== "")
+										.map((project) => (
+											<SelectItem key={project.id} value={String(project.id)}>
+												{project.name}
+											</SelectItem>
+										))}
 							</SelectContent>
 						</Select>
-						<Select value={filters.status || "all"} onValueChange={(value) => setFilters({ ...filters, status: value === "all" ? "" : value })}>
+						<Select
+							value={filters.status || "all"}
+							onValueChange={(value) => setFilters({ ...filters, status: value === "all" ? "" : value })}
+						>
 							<SelectTrigger>
 								<SelectValue placeholder="All Statuses" />
 							</SelectTrigger>
@@ -256,9 +265,7 @@ export default function SuppliersPage() {
 										<TableCell>{new Date(invoice.dueDate).toLocaleDateString()}</TableCell>
 										<TableCell className="font-semibold">{formatCurrency(invoice.totalAmount)}</TableCell>
 										<TableCell>
-											<Badge variant={getStatusColor(invoice.status) as any}>
-												{invoice.status}
-											</Badge>
+											<Badge variant={getStatusColor(invoice.status) as any}>{invoice.status}</Badge>
 										</TableCell>
 										<TableCell>
 											<div className="flex gap-2">

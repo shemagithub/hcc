@@ -16,24 +16,40 @@ import { toast } from "sonner";
 import taskService, { type Task } from "@/api/services/taskService";
 import staffService, { type StaffUser } from "@/api/services/staffService";
 import { format } from "date-fns";
+import { ReviewApprovalDialog } from "@/components/implementation/ReviewApprovalDialog";
+import { TaskApprovalStatus } from "@/components/implementation/TaskApprovalStatus";
+import CreateProjectTaskDialog from "@/components/implementation/CreateProjectTaskDialog";
+import { canReviewTaskAtStage, getReviewStepDescription } from "@/constants/task-approval";
+import { useStaffInfo } from "@/store/staffStore";
 
 export default function TasksPage() {
 	const navigate = useNavigate();
 	const location = useLocation();
+	const staff = useStaffInfo();
 	const [searchTerm, setSearchTerm] = useState("");
 	const [activeTab, setActiveTab] = useState(() => {
-		if (location.pathname.includes('/progress')) return 'progress';
-		if (location.pathname.includes('/overdue')) return 'overdue';
-		if (location.pathname.includes('/reassign')) return 'reassign';
-		return 'all';
+		if (location.pathname.includes("/progress")) return "progress";
+		if (location.pathname.includes("/overdue")) return "overdue";
+		if (location.pathname.includes("/reassign")) return "reassign";
+		if (location.pathname.includes("/approvals")) return "approvals";
+		return "all";
 	});
 	const [tasks, setTasks] = useState<Task[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
-	const [taskStats, setTaskStats] = useState({ total: 0, pending: 0, inProgress: 0, completed: 0, overdue: 0, overdueCount: 0 });
+	const [taskStats, setTaskStats] = useState({
+		total: 0,
+		pending: 0,
+		inProgress: 0,
+		completed: 0,
+		overdue: 0,
+		overdueCount: 0,
+	});
 	const [staffMembers, setStaffMembers] = useState<StaffUser[]>([]);
 	const [showReassignDialog, setShowReassignDialog] = useState<number | null>(null);
 	const [reassignForm, setReassignForm] = useState({ assigneeId: "", assigneeName: "" });
 	const [isSubmitting, setIsSubmitting] = useState(false);
+	const [reviewTaskTarget, setReviewTaskTarget] = useState<Task | null>(null);
+	const [createTaskOpen, setCreateTaskOpen] = useState(false);
 	const [statusFilter, setStatusFilter] = useState<string>("all");
 	const [priorityFilter, setPriorityFilter] = useState<string>("all");
 
@@ -62,7 +78,7 @@ export default function TasksPage() {
 			}
 
 			// For overdue tab, filter overdue tasks
-			if (activeTab === 'overdue') {
+			if (activeTab === "overdue") {
 				filters.overdue = true;
 			}
 
@@ -84,8 +100,8 @@ export default function TasksPage() {
 	const loadStaffMembers = async () => {
 		try {
 			const response = await staffService.getStaffList({ limit: 100 });
-			if (response && typeof response === 'object') {
-				if ('success' in response && (response as any).success) {
+			if (response && typeof response === "object") {
+				if ("success" in response && (response as any).success) {
 					const backendResponse = response as any;
 					const staffData = backendResponse.data;
 					if (Array.isArray(staffData)) {
@@ -96,7 +112,7 @@ export default function TasksPage() {
 				}
 			}
 		} catch (error: any) {
-			console.error('Error loading staff members:', error);
+			console.error("Error loading staff members:", error);
 		}
 	};
 
@@ -108,14 +124,16 @@ export default function TasksPage() {
 
 		try {
 			setIsSubmitting(true);
-			const selectedStaff = staffMembers.find(s => s.id === parseInt(reassignForm.assigneeId));
-			const assigneeName = selectedStaff ? `${selectedStaff.firstName} ${selectedStaff.lastName}` : reassignForm.assigneeName;
+			const selectedStaff = staffMembers.find((s) => s.id === parseInt(reassignForm.assigneeId));
+			const assigneeName = selectedStaff
+				? `${selectedStaff.firstName} ${selectedStaff.lastName}`
+				: reassignForm.assigneeName;
 
 			const response = await taskService.updateTask(taskId, {
 				assigneeId: parseInt(reassignForm.assigneeId),
 				assigneeName: assigneeName,
 				assigneeIds: [parseInt(reassignForm.assigneeId)],
-				assigneeNames: [assigneeName]
+				assigneeNames: [assigneeName],
 			});
 
 			if (response.success) {
@@ -139,31 +157,54 @@ export default function TasksPage() {
 
 		// Filter by search term
 		if (searchTerm) {
-			filtered = filtered.filter(t => 
-				t.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-				(t.projectName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-				(t.assigneeName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-				(t.assigneeNames || []).some(name => name.toLowerCase().includes(searchTerm.toLowerCase()))
+			filtered = filtered.filter(
+				(t) =>
+					t.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+					(t.projectName || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+					(t.assigneeName || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+					(t.assigneeNames || []).some((name) => name.toLowerCase().includes(searchTerm.toLowerCase())),
 			);
 		}
 
 		// Filter by active tab
-		if (activeTab === 'progress') {
-			filtered = filtered.filter(t => t.status === 'in_progress');
-		} else if (activeTab === 'overdue') {
+		if (activeTab === "progress") {
+			filtered = filtered.filter((t) => t.status === "in_progress");
+		} else if (activeTab === "overdue") {
 			// Overdue tasks: due date passed and not completed/cancelled
 			const today = new Date();
 			today.setHours(0, 0, 0, 0);
-			filtered = filtered.filter(t => {
-				if (t.status === 'completed' || t.status === 'cancelled') return false;
+			filtered = filtered.filter((t) => {
+				if (t.status === "completed" || t.status === "cancelled") return false;
 				const dueDate = new Date(t.dueDate);
 				dueDate.setHours(0, 0, 0, 0);
 				return dueDate < today;
 			});
+		} else if (activeTab === "approvals") {
+			filtered = filtered.filter((t) => t.approvalStatus === "pending_approval");
 		}
 
 		return filtered;
 	}, [tasks, searchTerm, activeTab]);
+
+	const pendingApprovalsCount = useMemo(
+		() => tasks.filter((task) => task.approvalStatus === "pending_approval").length,
+		[tasks],
+	);
+
+	const handleReviewTaskApproval = async (action: "approve" | "reject", notes: string) => {
+		const taskId = reviewTaskTarget?.dbId || reviewTaskTarget?.id;
+		if (!taskId) return;
+
+		const response = await taskService.reviewTask(taskId, { action, notes: notes || undefined });
+		if (!response.success) {
+			toast.error("Failed to review task");
+			return;
+		}
+
+		toast.success(response.message || (action === "approve" ? "Task approved" : "Task rejected"));
+		setReviewTaskTarget(null);
+		await loadTasks();
+	};
 
 	const getStatusColor = (status: string) => {
 		switch (status) {
@@ -183,7 +224,10 @@ export default function TasksPage() {
 	};
 
 	const getStatusLabel = (status: string) => {
-		return status.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+		return status
+			.split("_")
+			.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+			.join(" ");
 	};
 
 	const getPriorityColor = (priority: string) => {
@@ -206,7 +250,7 @@ export default function TasksPage() {
 	};
 
 	const isOverdue = (task: Task) => {
-		if (task.status === 'completed' || task.status === 'cancelled') return false;
+		if (task.status === "completed" || task.status === "cancelled") return false;
 		const today = new Date();
 		today.setHours(0, 0, 0, 0);
 		const dueDate = new Date(task.dueDate);
@@ -218,15 +262,23 @@ export default function TasksPage() {
 		<div className="space-y-6">
 			<div className="flex items-center justify-between">
 				<div>
-					<Title as="h1" className="text-3xl font-bold">Task Oversight</Title>
+					<Title as="h1" className="text-3xl font-bold">
+						Task Oversight
+					</Title>
 					<Text className="text-muted-foreground mt-1">
 						Monitor task progress, reassign tasks, and track overdue items
 					</Text>
 				</div>
-				<Button onClick={() => navigate("/project-manager/dashboard")}>
-					<Icon icon="solar:arrow-left-bold-duotone" size={16} className="mr-2" />
-					Back to Dashboard
-				</Button>
+				<div className="flex gap-2">
+					<Button variant="outline" onClick={() => setCreateTaskOpen(true)}>
+						<Icon icon="solar:add-circle-bold-duotone" size={16} className="mr-2" />
+						Create Task
+					</Button>
+					<Button onClick={() => navigate("/project-manager/dashboard")}>
+						<Icon icon="solar:arrow-left-bold-duotone" size={16} className="mr-2" />
+						Back to Dashboard
+					</Button>
+				</div>
 			</div>
 
 			{/* Summary Cards */}
@@ -250,9 +302,7 @@ export default function TasksPage() {
 						<Icon icon="solar:play-circle-bold-duotone" size={20} className="text-orange-600" />
 					</CardHeader>
 					<CardContent>
-						<div className="text-2xl font-bold text-orange-600">
-							{taskStats.inProgress}
-						</div>
+						<div className="text-2xl font-bold text-orange-600">{taskStats.inProgress}</div>
 						<Text variant="body2" className="text-muted-foreground">
 							Active tasks
 						</Text>
@@ -266,7 +316,7 @@ export default function TasksPage() {
 					</CardHeader>
 					<CardContent>
 						<div className="text-2xl font-bold text-red-600">
-							{taskStats.overdueCount || filteredTasks.filter(t => isOverdue(t)).length}
+							{taskStats.overdueCount || filteredTasks.filter((t) => isOverdue(t)).length}
 						</div>
 						<Text variant="body2" className="text-muted-foreground">
 							Requires attention
@@ -280,9 +330,7 @@ export default function TasksPage() {
 						<Icon icon="solar:check-circle-bold-duotone" size={20} className="text-green-600" />
 					</CardHeader>
 					<CardContent>
-						<div className="text-2xl font-bold text-green-600">
-							{taskStats.completed}
-						</div>
+						<div className="text-2xl font-bold text-green-600">{taskStats.completed}</div>
 						<Text variant="body2" className="text-muted-foreground">
 							Finished tasks
 						</Text>
@@ -331,10 +379,13 @@ export default function TasksPage() {
 				</CardHeader>
 				<CardContent>
 					<Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-						<TabsList className="grid w-full grid-cols-4">
+						<TabsList className="grid w-full grid-cols-5">
 							<TabsTrigger value="all">All Tasks ({taskStats.total})</TabsTrigger>
+							<TabsTrigger value="approvals">Pending Approval ({pendingApprovalsCount})</TabsTrigger>
 							<TabsTrigger value="progress">Task Progress ({taskStats.inProgress})</TabsTrigger>
-							<TabsTrigger value="overdue">Overdue Tasks ({taskStats.overdueCount || filteredTasks.filter(t => isOverdue(t)).length})</TabsTrigger>
+							<TabsTrigger value="overdue">
+								Overdue Tasks ({taskStats.overdueCount || filteredTasks.filter((t) => isOverdue(t)).length})
+							</TabsTrigger>
 							<TabsTrigger value="reassign">Task Reassignment</TabsTrigger>
 						</TabsList>
 
@@ -360,6 +411,7 @@ export default function TasksPage() {
 												<TableHead>Progress</TableHead>
 												<TableHead>Priority</TableHead>
 												<TableHead>Status</TableHead>
+												<TableHead>Approval</TableHead>
 												<TableHead>Actions</TableHead>
 											</TableRow>
 										</TableHeader>
@@ -367,7 +419,10 @@ export default function TasksPage() {
 											{filteredTasks.map((task) => {
 												const overdue = isOverdue(task);
 												return (
-													<TableRow key={task.id || task.dbId} className={overdue ? "bg-red-50 dark:bg-red-950/20" : ""}>
+													<TableRow
+														key={task.id || task.dbId}
+														className={overdue ? "bg-red-50 dark:bg-red-950/20" : ""}
+													>
 														<TableCell>
 															<Text className="font-mono text-sm">{task.id}</Text>
 														</TableCell>
@@ -389,7 +444,9 @@ export default function TasksPage() {
 																{task.assigneeNames && task.assigneeNames.length > 0 ? (
 																	<div className="space-y-1">
 																		{task.assigneeNames.map((name, idx) => (
-																			<Text key={idx} className="text-sm">{name}</Text>
+																			<Text key={idx} className="text-sm">
+																				{name}
+																			</Text>
 																		))}
 																	</div>
 																) : (
@@ -399,7 +456,7 @@ export default function TasksPage() {
 														</TableCell>
 														<TableCell>
 															<div className={overdue ? "text-red-600 font-semibold" : ""}>
-																{task.dueDate ? format(new Date(task.dueDate), 'MMM dd, yyyy') : 'N/A'}
+																{task.dueDate ? format(new Date(task.dueDate), "MMM dd, yyyy") : "N/A"}
 																{overdue && (
 																	<Badge variant="destructive" className="ml-2 text-xs">
 																		Overdue
@@ -419,27 +476,39 @@ export default function TasksPage() {
 															</Badge>
 														</TableCell>
 														<TableCell>
-															<Badge className={getStatusColor(task.status)}>
-																{getStatusLabel(task.status)}
-															</Badge>
+															<Badge className={getStatusColor(task.status)}>{getStatusLabel(task.status)}</Badge>
 														</TableCell>
 														<TableCell>
-															{(activeTab === 'reassign' || overdue || task.status === 'overdue') && (
-																<Button 
-																	variant="ghost" 
-																	size="sm"
-																	onClick={() => {
-																		setShowReassignDialog(task.dbId || parseInt(task.id));
-																		setReassignForm({
-																			assigneeId: task.assigneeId?.toString() || "",
-																			assigneeName: task.assigneeName || ""
-																		});
-																	}}
-																	title="Reassign Task"
-																>
-																	<Icon icon="solar:user-id-bold-duotone" size={16} />
-																</Button>
-															)}
+															<TaskApprovalStatus task={task} compact />
+														</TableCell>
+														<TableCell>
+															<div className="flex gap-1">
+																{canReviewTaskAtStage(task, {
+																	projectRole: "project_manager",
+																	isPmPortal: true,
+																	systemRole: staff?.role,
+																}) && (
+																	<Button variant="outline" size="sm" onClick={() => setReviewTaskTarget(task)}>
+																		Review
+																	</Button>
+																)}
+																{(activeTab === "reassign" || overdue || task.status === "overdue") && (
+																	<Button
+																		variant="ghost"
+																		size="sm"
+																		onClick={() => {
+																			setShowReassignDialog(task.dbId || parseInt(task.id));
+																			setReassignForm({
+																				assigneeId: task.assigneeId?.toString() || "",
+																				assigneeName: task.assigneeName || "",
+																			});
+																		}}
+																		title="Reassign Task"
+																	>
+																		<Icon icon="solar:user-id-bold-duotone" size={16} />
+																	</Button>
+																)}
+															</div>
 														</TableCell>
 													</TableRow>
 												);
@@ -454,32 +523,33 @@ export default function TasksPage() {
 			</Card>
 
 			{/* Reassign Task Dialog */}
-			<Dialog open={showReassignDialog !== null} onOpenChange={(open) => {
-				if (!open) {
-					setShowReassignDialog(null);
-					setReassignForm({ assigneeId: "", assigneeName: "" });
-				}
-			}}>
+			<Dialog
+				open={showReassignDialog !== null}
+				onOpenChange={(open) => {
+					if (!open) {
+						setShowReassignDialog(null);
+						setReassignForm({ assigneeId: "", assigneeName: "" });
+					}
+				}}
+			>
 				<DialogContent className="max-w-md">
 					<DialogHeader>
 						<DialogTitle className="flex items-center gap-2">
 							<Icon icon="solar:user-id-bold-duotone" size={20} />
 							Reassign Task
 						</DialogTitle>
-						<DialogDescription>
-							Select a new assignee for this task
-						</DialogDescription>
+						<DialogDescription>Select a new assignee for this task</DialogDescription>
 					</DialogHeader>
 					<div className="space-y-4 py-4">
 						<div>
 							<Label htmlFor="assignee">Assign To *</Label>
-							<Select 
-								value={reassignForm.assigneeId} 
+							<Select
+								value={reassignForm.assigneeId}
 								onValueChange={(value) => {
-									const selectedStaff = staffMembers.find(s => s.id === parseInt(value));
+									const selectedStaff = staffMembers.find((s) => s.id === parseInt(value));
 									setReassignForm({
 										assigneeId: value,
-										assigneeName: selectedStaff ? `${selectedStaff.firstName} ${selectedStaff.lastName}` : ""
+										assigneeName: selectedStaff ? `${selectedStaff.firstName} ${selectedStaff.lastName}` : "",
 									});
 								}}
 							>
@@ -526,7 +596,26 @@ export default function TasksPage() {
 					</div>
 				</DialogContent>
 			</Dialog>
+
+			<ReviewApprovalDialog
+				open={Boolean(reviewTaskTarget)}
+				onOpenChange={(open) => !open && setReviewTaskTarget(null)}
+				title="Review Task Submission"
+				description={
+					reviewTaskTarget
+						? `${getReviewStepDescription(reviewTaskTarget.approvalStage)} Task: "${reviewTaskTarget.title}".`
+						: undefined
+				}
+				onConfirm={handleReviewTaskApproval}
+			/>
+
+			<CreateProjectTaskDialog
+				open={createTaskOpen}
+				onOpenChange={setCreateTaskOpen}
+				onCreated={() => {
+					void loadTasks();
+				}}
+			/>
 		</div>
 	);
 }
-

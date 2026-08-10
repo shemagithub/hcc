@@ -11,6 +11,7 @@ import { Text } from "@/ui/typography";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { useImageViewController } from "@/components/image-viewer";
+import PhoneInput from "@/components/phone-input";
 
 // Simple client-side image compressor (canvas-based)
 function compressImage(file: File, maxWidth: number = 800, quality: number = 0.7): Promise<string> {
@@ -52,14 +53,16 @@ export default function ProfileTab() {
 		confirmPassword: "",
 	});
 	const [changingPassword, setChangingPassword] = useState(false);
-	
+
 	const controlPanel = ((staff as any).controlPanel || (staff as any).control_panel || "").toLowerCase().trim();
 	const userRole = ((staff as any).role || "").toLowerCase().trim();
-	
+
 	// Check if user is in restricted control panel (team-skills, employee, driver) and not admin
-	const isRestricted = (controlPanel === "team-skills" || controlPanel === "employee" || controlPanel === "driver") && 
-		userRole !== "admin" && userRole !== "superadmin";
-	
+	const isRestricted =
+		(controlPanel === "team-skills" || controlPanel === "employee" || controlPanel === "driver") &&
+		userRole !== "admin" &&
+		userRole !== "superadmin";
+
 	const [formData, setFormData] = useState({
 		firstName: staff.firstName || "",
 		lastName: staff.lastName || "",
@@ -90,7 +93,7 @@ export default function ProfileTab() {
 		if (!staff.id) return;
 		try {
 			setSaving(true);
-			
+
 			// For restricted users, only allow editing specific fields
 			const updateData: any = {};
 			if (isRestricted) {
@@ -108,7 +111,7 @@ export default function ProfileTab() {
 				updateData.position = formData.position;
 				updateData.notes = formData.notes;
 			}
-			
+
 			const updated = await staffService.updateStaff(staff.id, updateData);
 			const data = (updated as any)?.data || updated;
 			setStaffInfo({ ...staff, ...data } as any);
@@ -122,27 +125,27 @@ export default function ProfileTab() {
 
 	const handlePasswordChange = async () => {
 		if (!staff.id) return;
-		
+
 		if (!passwordData.newPassword || !passwordData.confirmPassword) {
 			toast.error("Please fill in all password fields");
 			return;
 		}
-		
+
 		if (passwordData.newPassword.length < 8) {
 			toast.error("Password must be at least 8 characters long");
 			return;
 		}
-		
+
 		if (!/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(passwordData.newPassword)) {
 			toast.error("Password must contain at least one uppercase letter, one lowercase letter, and one number");
 			return;
 		}
-		
+
 		if (passwordData.newPassword !== passwordData.confirmPassword) {
 			toast.error("Passwords do not match");
 			return;
 		}
-		
+
 		try {
 			setChangingPassword(true);
 			await staffService.resetPassword(staff.id, passwordData.newPassword);
@@ -161,14 +164,14 @@ export default function ProfileTab() {
 	const status = (staff as any).status || (staff as any).isActive !== false ? "Active" : "Inactive";
 	const createdAt = (staff as any).createdAt || (staff as any).created_at || null;
 	const lastLogin = (staff as any).lastLogin || (staff as any).last_login || null;
-	
+
 	const formatDate = (date: string | Date | null) => {
 		if (!date) return "—";
 		try {
-			return new Date(date).toLocaleDateString('en-US', { 
-				year: 'numeric', 
-				month: 'long', 
-				day: 'numeric' 
+			return new Date(date).toLocaleDateString("en-US", {
+				year: "numeric",
+				month: "long",
+				day: "numeric",
 			});
 		} catch {
 			return "—";
@@ -176,15 +179,27 @@ export default function ProfileTab() {
 	};
 
 	const aboutItems = [
-		{ icon: <Icon icon="fa-solid:user" size={18} />, label: "Full Name", val: `${formData.firstName} ${formData.lastName}`.trim() || staff.email || "—" },
+		{
+			icon: <Icon icon="fa-solid:user" size={18} />,
+			label: "Full Name",
+			val: `${formData.firstName} ${formData.lastName}`.trim() || staff.email || "—",
+		},
 		{ icon: <Icon icon="eos-icons:role-binding" size={18} />, label: "Role", val: (staff as any).role || "—" },
 		{ icon: <Icon icon="solar:buildings-bold-duotone" size={18} />, label: "Department", val: departmentName },
-		{ icon: <Icon icon="solar:monitor-smartphone-bold-duotone" size={18} />, label: "Control Panel", val: controlPanel || "—" },
+		{
+			icon: <Icon icon="solar:monitor-smartphone-bold-duotone" size={18} />,
+			label: "Control Panel",
+			val: controlPanel || "—",
+		},
 		{ icon: <Icon icon="ph:phone-fill" size={18} />, label: "Contact", val: formData.phone || "—" },
 		{ icon: <Icon icon="ic:baseline-email" size={18} />, label: "Email", val: formData.email || "—" },
 		{ icon: <Icon icon="solar:user-check-rounded-bold-duotone" size={18} />, label: "Status", val: status },
 		{ icon: <Icon icon="solar:calendar-bold-duotone" size={18} />, label: "Member Since", val: formatDate(createdAt) },
-		{ icon: <Icon icon="solar:clock-circle-bold-duotone" size={18} />, label: "Last Login", val: formatDate(lastLogin) || "Never" },
+		{
+			icon: <Icon icon="solar:clock-circle-bold-duotone" size={18} />,
+			label: "Last Login",
+			val: formatDate(lastLogin) || "Never",
+		},
 	];
 
 	return (
@@ -214,59 +229,45 @@ export default function ProfileTab() {
 					<CardHeader>
 						<CardTitle>Edit Profile</CardTitle>
 						<CardDescription>
-							{isRestricted 
-								? "You can only edit your name, email, phone number, and password" 
+							{isRestricted
+								? "You can only edit your name, email, phone number, and password"
 								: "Update your profile information"}
 						</CardDescription>
 					</CardHeader>
 					<CardContent>
 						<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-							<Input 
-								name="firstName" 
-								value={formData.firstName} 
-								onChange={handleChange} 
-								placeholder="First name" 
+							<Input name="firstName" value={formData.firstName} onChange={handleChange} placeholder="First name" />
+							<Input name="lastName" value={formData.lastName} onChange={handleChange} placeholder="Last name" />
+							<Input name="email" value={formData.email} onChange={handleChange} placeholder="Email" />
+							<PhoneInput
+								value={formData.phone}
+								onChange={(phone) =>
+									setFormData((prev) => ({
+										...prev,
+										phone,
+									}))
+								}
+								placeholder="788 123 456"
 							/>
-							<Input 
-								name="lastName" 
-								value={formData.lastName} 
-								onChange={handleChange} 
-								placeholder="Last name" 
-							/>
-							<Input 
-								name="email" 
-								value={formData.email} 
-								onChange={handleChange} 
-								placeholder="Email" 
-							/>
-							<Input 
-								name="phone" 
-								value={formData.phone} 
-								onChange={handleChange} 
-								placeholder="Phone" 
-							/>
-							<Input 
-								name="position" 
-								value={formData.position} 
-								onChange={handleChange} 
-								placeholder="Position" 
+							<Input
+								name="position"
+								value={formData.position}
+								onChange={handleChange}
+								placeholder="Position"
 								disabled={isRestricted}
 								className={isRestricted ? "opacity-60 cursor-not-allowed" : ""}
 							/>
-							<Input 
-								name="notes" 
-								value={formData.notes} 
-								onChange={handleChange} 
-								placeholder="Notes" 
+							<Input
+								name="notes"
+								value={formData.notes}
+								onChange={handleChange}
+								placeholder="Notes"
 								disabled={isRestricted}
 								className={isRestricted ? "opacity-60 cursor-not-allowed" : ""}
 							/>
 						</div>
 						<div className="flex justify-between items-center mt-4">
-							<Button 
-								variant="outline" 
-								onClick={() => setShowPasswordDialog(true)}
-							>
+							<Button variant="outline" onClick={() => setShowPasswordDialog(true)}>
 								Change Password
 							</Button>
 							<Button onClick={handleSave} disabled={saving}>
@@ -292,7 +293,7 @@ export default function ProfileTab() {
 									className="h-20 w-20 rounded-full cursor-pointer hover:opacity-90 transition-opacity border-2 border-border"
 									onClick={() => {
 										if (staff.profileImage || (staff as any).avatar) {
-											openViewer(staff.profileImage || (staff as any).avatar, 'Profile Image');
+											openViewer(staff.profileImage || (staff as any).avatar, "Profile Image");
 										}
 									}}
 									onError={(e) => {
@@ -348,24 +349,32 @@ export default function ProfileTab() {
 					<CardContent>
 						<div className="flex flex-col gap-3">
 							<div className="flex items-center justify-between">
-								<Text variant="body2" className="text-muted-foreground">User ID</Text>
-								<Text variant="body2" className="font-mono text-sm">{staff.id || staff.dbId || "—"}</Text>
+								<Text variant="body2" className="text-muted-foreground">
+									User ID
+								</Text>
+								<Text variant="body2" className="font-mono text-sm">
+									{staff.id || staff.dbId || "—"}
+								</Text>
 							</div>
 							<Separator />
 							<div className="flex items-center justify-between">
-								<Text variant="body2" className="text-muted-foreground">Status</Text>
-								<Badge variant={status === "Active" ? "default" : "secondary"}>
-									{status}
-								</Badge>
+								<Text variant="body2" className="text-muted-foreground">
+									Status
+								</Text>
+								<Badge variant={status === "Active" ? "default" : "secondary"}>{status}</Badge>
 							</div>
 							<Separator />
 							<div className="flex items-center justify-between">
-								<Text variant="body2" className="text-muted-foreground">Control Panel</Text>
+								<Text variant="body2" className="text-muted-foreground">
+									Control Panel
+								</Text>
 								<Badge variant="outline">{controlPanel || "—"}</Badge>
 							</div>
 							<Separator />
 							<div className="flex items-center justify-between">
-								<Text variant="body2" className="text-muted-foreground">Department</Text>
+								<Text variant="body2" className="text-muted-foreground">
+									Department
+								</Text>
 								<Text variant="body2">{departmentName}</Text>
 							</div>
 						</div>
@@ -414,10 +423,13 @@ export default function ProfileTab() {
 							/>
 						</div>
 						<div className="flex justify-end gap-2 mt-2">
-							<Button variant="outline" onClick={() => {
-								setShowPasswordDialog(false);
-								setPasswordData({ newPassword: "", confirmPassword: "" });
-							}}>
+							<Button
+								variant="outline"
+								onClick={() => {
+									setShowPasswordDialog(false);
+									setPasswordData({ newPassword: "", confirmPassword: "" });
+								}}
+							>
 								Cancel
 							</Button>
 							<Button onClick={handlePasswordChange} disabled={changingPassword}>

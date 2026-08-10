@@ -11,31 +11,43 @@ import { toast } from "sonner";
 import expenseService, { type CreateExpenseRequest } from "@/api/services/expenseService";
 import projectService, { type Project } from "@/api/services/projectService";
 import { useCurrencyFormat } from "@/hooks/use-currency-format";
+import { useImplementationBasePath } from "@/hooks/use-implementation-base-path";
+import implementationService from "@/api/services/implementationService";
+import { DocumentAttachmentField } from "@/components/document-attachment/attachment-field";
+import { useProjectTeamPermissions } from "@/hooks/use-project-team-permissions";
 
 const expenseCategories = [
-	'Personnel',
-	'Transport & Fuel',
-	'Field Activities',
-	'Consultants',
-	'Materials',
-	'Equipment',
-	'Other'
+	"Personnel",
+	"Transport & Fuel",
+	"Field Activities",
+	"Consultants",
+	"Materials",
+	"Equipment",
+	"Other",
 ] as const;
 
 export default function AddExpensePage() {
 	const { id } = useParams<{ id: string }>();
 	const navigate = useNavigate();
+	const basePath = useImplementationBasePath();
 	const { formatCurrency } = useCurrencyFormat();
 	const [project, setProject] = useState<Project | null>(null);
 	const [isLoading, setIsLoading] = useState(true);
 	const [isSubmitting, setIsSubmitting] = useState(false);
-	
+	const [attachment, setAttachment] = useState<{ fileData: string | null; fileName: string | null }>({
+		fileData: null,
+		fileName: null,
+	});
+	const projectPermissions = useProjectTeamPermissions(
+		project?.dbId || (project?.id ? parseInt(String(project.id), 10) : null),
+	);
+
 	const [formData, setFormData] = useState<CreateExpenseRequest>({
-		category: 'Other',
+		category: "Other",
 		description: "",
 		amount: 0,
 		currency: "USD",
-		expenseDate: new Date().toISOString().split('T')[0],
+		expenseDate: new Date().toISOString().split("T")[0],
 		status: "pending",
 		projectId: null,
 		vendor: null,
@@ -49,15 +61,34 @@ export default function AddExpensePage() {
 		}
 	}, [id]);
 
+	useEffect(() => {
+		if (!projectPermissions.isLoading && !projectPermissions.canRequestExpense && id) {
+			toast.error("Viewers cannot request expenses");
+			navigate(`${basePath}/${id}?tab=financial`, { replace: true });
+		}
+	}, [projectPermissions.isLoading, projectPermissions.canRequestExpense, id, basePath, navigate]);
+
 	const loadProject = async () => {
 		try {
 			setIsLoading(true);
 			if (id) {
+				let projectData: Project | null = null;
 				const projectResponse = await projectService.getProjectById(id);
 				if (projectResponse.success && projectResponse.data) {
-					const projectData = projectResponse.data;
+					projectData = projectResponse.data;
+				} else {
+					const implResponse = await implementationService.getImplementationById(id);
+					if (implResponse.success && implResponse.data?.projectId) {
+						const linkedProject = await projectService.getProjectById(implResponse.data.projectId);
+						if (linkedProject.success && linkedProject.data) {
+							projectData = linkedProject.data;
+						}
+					}
+				}
+
+				if (projectData) {
 					setProject(projectData);
-					setFormData(prev => ({
+					setFormData((prev) => ({
 						...prev,
 						projectId: projectData.dbId || parseInt(projectData.id || "0"),
 					}));
@@ -91,12 +122,20 @@ export default function AddExpensePage() {
 
 		try {
 			setIsSubmitting(true);
-			const response = await expenseService.createExpense(formData);
-			
+			const isRequestOnly = !projectPermissions.canViewFullFinance;
+			const response = await expenseService.createExpense({
+				...formData,
+				status: isRequestOnly ? "pending" : formData.status,
+				receiptData: attachment.fileData,
+				receiptName: attachment.fileName,
+				receiptType: attachment.fileName?.split(".").pop() || null,
+				receiptSize: attachment.fileData ? String(attachment.fileData.length) : null,
+			});
+
 			if (response.success) {
 				toast.success("Expense created successfully");
-				window.dispatchEvent(new Event('expenseCreated'));
-				navigate(`/project-manager/implementation/${id}?tab=financial`);
+				window.dispatchEvent(new Event("expenseCreated"));
+				navigate(`${basePath}/${id}?tab=financial`);
 			} else {
 				toast.error(response.message || "Failed to create expense");
 			}
@@ -122,15 +161,14 @@ export default function AddExpensePage() {
 				<CardHeader>
 					<div className="flex items-center justify-between">
 						<div>
-							<CardTitle>Add New Expense</CardTitle>
+							<CardTitle>{projectPermissions.canViewFullFinance ? "Add New Expense" : "Request Expense"}</CardTitle>
 							<CardDescription>
-								Record a new expense for {project?.name || "this project"}
+								{projectPermissions.canViewFullFinance
+									? `Record a new expense for ${project?.name || "this project"}`
+									: `Submit an expense request for ${project?.name || "this project"}. Budget totals are not visible to your role.`}
 							</CardDescription>
 						</div>
-						<Button
-							variant="ghost"
-							onClick={() => navigate(`/project-manager/implementation/${id}`)}
-						>
+						<Button variant="ghost" onClick={() => navigate(`${basePath}/${id}`)}>
 							<Icon icon="solar:arrow-left-bold-duotone" size={16} className="mr-2" />
 							Back
 						</Button>
@@ -150,7 +188,9 @@ export default function AddExpensePage() {
 									</SelectTrigger>
 									<SelectContent>
 										{expenseCategories.map((cat) => (
-											<SelectItem key={cat} value={cat}>{cat}</SelectItem>
+											<SelectItem key={cat} value={cat}>
+												{cat}
+											</SelectItem>
 										))}
 									</SelectContent>
 								</Select>
@@ -193,20 +233,24 @@ export default function AddExpensePage() {
 							</div>
 							<div className="space-y-2">
 								<Label htmlFor="status">Status *</Label>
-								<Select
-									value={formData.status}
-									onValueChange={(value: any) => setFormData({ ...formData, status: value })}
-								>
-									<SelectTrigger>
-										<SelectValue />
-									</SelectTrigger>
-									<SelectContent>
-										<SelectItem value="draft">Draft</SelectItem>
-										<SelectItem value="pending">Pending</SelectItem>
-										<SelectItem value="approved">Approved</SelectItem>
-										<SelectItem value="rejected">Rejected</SelectItem>
-									</SelectContent>
-								</Select>
+								{projectPermissions.canViewFullFinance ? (
+									<Select
+										value={formData.status}
+										onValueChange={(value: any) => setFormData({ ...formData, status: value })}
+									>
+										<SelectTrigger>
+											<SelectValue />
+										</SelectTrigger>
+										<SelectContent>
+											<SelectItem value="draft">Draft</SelectItem>
+											<SelectItem value="pending">Pending</SelectItem>
+											<SelectItem value="approved">Approved</SelectItem>
+											<SelectItem value="rejected">Rejected</SelectItem>
+										</SelectContent>
+									</Select>
+								) : (
+									<Input id="status" value="Pending approval" disabled />
+								)}
 							</div>
 						</div>
 
@@ -229,12 +273,18 @@ export default function AddExpensePage() {
 							</div>
 						</div>
 
+						<DocumentAttachmentField
+							label="Receipt / Supporting Document"
+							fileData={attachment.fileData}
+							fileName={attachment.fileName}
+							viewerId={`expense-new-${id}`}
+							defaultName="expense-receipt"
+							editable
+							onChange={setAttachment}
+						/>
+
 						<div className="flex justify-end gap-4 pt-4">
-							<Button
-								type="button"
-								variant="outline"
-								onClick={() => navigate(`/project-manager/implementation/${id}`)}
-							>
+							<Button type="button" variant="outline" onClick={() => navigate(`${basePath}/${id}`)}>
 								Cancel
 							</Button>
 							<Button type="submit" disabled={isSubmitting}>
@@ -246,7 +296,7 @@ export default function AddExpensePage() {
 								) : (
 									<>
 										<Icon icon="solar:check-circle-bold-duotone" size={16} className="mr-2" />
-										Create Expense
+										{projectPermissions.canViewFullFinance ? "Create Expense" : "Submit Request"}
 									</>
 								)}
 							</Button>

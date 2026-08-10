@@ -2,10 +2,12 @@ import type { NavItemDataProps } from "@/components/nav/types";
 import { GLOBAL_CONFIG } from "@/global-config";
 import { useUserPermissions } from "@/store/userStore";
 import { useStaffInfo } from "@/store/staffStore";
+import { filterLeaveNavItems } from "@/constants/role-permissions";
+import { canManageLeaveStaff } from "@/utils/leave-utils";
 import { checkAny } from "@/utils";
 import { useMemo } from "react";
 import { backendNavData } from "./nav-data-backend";
-import { frontendNavData } from "./nav-data-frontend";
+import { frontendNavData, superadminNavData } from "./nav-data-frontend";
 import { financeNavData } from "./nav-data-finance";
 
 const navData = GLOBAL_CONFIG.routerMode === "backend" ? backendNavData : frontendNavData;
@@ -70,16 +72,37 @@ export const useFilteredNavData = () => {
 	const permissions = useUserPermissions();
 	const staffInfo = useStaffInfo();
 	const permissionCodes = useMemo(() => permissions.map((p) => p.code), [permissions]);
-	
+
 	const filteredNavData = useMemo(() => {
+		const canManageLeave = canManageLeaveStaff(staffInfo);
+
 		// If user has Finance role, return finance navigation data
-		if (staffInfo.role === 'Finance') {
-			return financeNavData;
+		if (staffInfo.role === "Finance") {
+			return financeNavData
+				.map((group) => ({
+					...group,
+					items: filterLeaveNavItems(group.items, canManageLeave),
+				}))
+				.filter((group) => group.items.length > 0);
 		}
-		
-		// Otherwise, return regular navigation data filtered by permissions
-		return filterNavData(permissionCodes);
-	}, [permissionCodes, staffInfo.role]);
-	
+
+		const isSuperAdmin = staffInfo.role?.toLowerCase().replace(/\s+/g, "") === "superadmin";
+
+		const baseNav = filterNavData(permissionCodes);
+		const withLeave = <T extends { items: any[] }>(data: T[]) =>
+			data
+				.map((group) => ({
+					...group,
+					items: filterLeaveNavItems(group.items, canManageLeave || isSuperAdmin),
+				}))
+				.filter((group) => group.items.length > 0);
+
+		if (isSuperAdmin) {
+			return withLeave([...superadminNavData, ...baseNav]);
+		}
+
+		return withLeave(baseNav);
+	}, [permissionCodes, staffInfo]);
+
 	return filteredNavData;
 };

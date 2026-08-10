@@ -6,7 +6,7 @@ export enum MenuApi {
 	Menu = "/menu",
 }
 
-const getMenuList = () => apiClient.get<Menu[]>({ url: MenuApi.Menu });
+const getMenuList = () => apiClient.get<Menu[]>(MenuApi.Menu);
 
 export default {
 	getMenuList,

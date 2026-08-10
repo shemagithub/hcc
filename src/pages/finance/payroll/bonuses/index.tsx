@@ -108,9 +108,7 @@ export default function BonusesPage() {
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Staff Bonuses</h1>
-					<Text className="text-gray-600 mt-1">
-						Manage performance bonuses and incentives
-					</Text>
+					<Text className="text-gray-600 mt-1">Manage performance bonuses and incentives</Text>
 				</div>
 				<Button onClick={() => navigate("/finance/payroll/bonuses/add")}>
 					<Icon icon="solar:add-circle-bold-duotone" size={18} className="mr-2" />
@@ -154,9 +152,7 @@ export default function BonusesPage() {
 						<Icon icon="solar:calendar-bold-duotone" size={20} className="text-blue-600" />
 					</CardHeader>
 					<CardContent>
-						<div className="text-2xl font-bold text-blue-600">
-							{formatCurrency(stats.byType?.holiday?.amount || 0)}
-						</div>
+						<div className="text-2xl font-bold text-blue-600">{formatCurrency(stats.byType?.holiday?.amount || 0)}</div>
 						<Text variant="body2" className="text-blue-600">
 							Holiday bonuses
 						</Text>
@@ -186,20 +182,28 @@ export default function BonusesPage() {
 							value={filters.search}
 							onChange={(e) => setFilters({ ...filters, search: e.target.value })}
 						/>
-						<Select value={filters.staffId || "all"} onValueChange={(value) => setFilters({ ...filters, staffId: value === "all" ? "" : value })}>
+						<Select
+							value={filters.staffId || "all"}
+							onValueChange={(value) => setFilters({ ...filters, staffId: value === "all" ? "" : value })}
+						>
 							<SelectTrigger>
 								<SelectValue placeholder="All Staff" />
 							</SelectTrigger>
 							<SelectContent>
 								<SelectItem value="all">All Staff</SelectItem>
-								{staff.map((s) => (
-									<SelectItem key={s.id} value={s.id?.toString() || ""}>
-										{s.firstName} {s.lastName}
-									</SelectItem>
-								))}
+								{staff
+									.filter((member) => member.id)
+									.map((member) => (
+										<SelectItem key={member.id} value={String(member.id)}>
+											{member.firstName} {member.lastName}
+										</SelectItem>
+									))}
 							</SelectContent>
 						</Select>
-						<Select value={filters.bonusType || "all"} onValueChange={(value) => setFilters({ ...filters, bonusType: value === "all" ? "" : value })}>
+						<Select
+							value={filters.bonusType || "all"}
+							onValueChange={(value) => setFilters({ ...filters, bonusType: value === "all" ? "" : value })}
+						>
 							<SelectTrigger>
 								<SelectValue placeholder="All Types" />
 							</SelectTrigger>
@@ -213,7 +217,10 @@ export default function BonusesPage() {
 								<SelectItem value="other">Other</SelectItem>
 							</SelectContent>
 						</Select>
-						<Select value={filters.status || "all"} onValueChange={(value) => setFilters({ ...filters, status: value === "all" ? "" : value })}>
+						<Select
+							value={filters.status || "all"}
+							onValueChange={(value) => setFilters({ ...filters, status: value === "all" ? "" : value })}
+						>
 							<SelectTrigger>
 								<SelectValue placeholder="All Statuses" />
 							</SelectTrigger>
@@ -267,18 +274,14 @@ export default function BonusesPage() {
 											{bonus.staffFirstName} {bonus.staffLastName}
 										</TableCell>
 										<TableCell>
-											<Badge variant={getTypeColor(bonus.bonusType) as any}>
-												{bonus.bonusType}
-											</Badge>
+											<Badge variant={getTypeColor(bonus.bonusType) as any}>{bonus.bonusType}</Badge>
 										</TableCell>
 										<TableCell className="font-semibold text-green-600">{formatCurrency(bonus.amount)}</TableCell>
 										<TableCell>
 											{bonus.paymentDate ? new Date(bonus.paymentDate).toLocaleDateString() : "N/A"}
 										</TableCell>
 										<TableCell>
-											<Badge variant={getStatusColor(bonus.status) as any}>
-												{bonus.status}
-											</Badge>
+											<Badge variant={getStatusColor(bonus.status) as any}>{bonus.status}</Badge>
 										</TableCell>
 										<TableCell>
 											<Button variant="outline" size="sm">

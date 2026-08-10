@@ -14,10 +14,14 @@ import { toast } from "sonner";
 import deliverableService, { type Deliverable, type CreateDeliverableRequest } from "@/api/services/deliverableService";
 import projectService, { type Project } from "@/api/services/projectService";
 import { useStaffInfo } from "@/store/staffStore";
+import { useControlPanelContext } from "@/hooks/use-control-panel-context";
 import { format } from "date-fns";
 
 export default function EmployeeDeliverablesPage() {
 	const staffInfo = useStaffInfo();
+	const controlPanel = useControlPanelContext();
+	const isViewerPortal =
+		controlPanel === "viewer" || (staffInfo?.controlPanel || "").toLowerCase().replace(/_/g, "-") === "viewer";
 	const [deliverables, setDeliverables] = useState<Deliverable[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [showSubmitDialog, setShowSubmitDialog] = useState(false);
@@ -29,7 +33,7 @@ export default function EmployeeDeliverablesPage() {
 		category: "Document",
 		title: "",
 		description: "",
-		submissionDate: new Date().toISOString().split('T')[0],
+		submissionDate: new Date().toISOString().split("T")[0],
 		status: "pending_review",
 		fileData: null,
 		fileName: null,
@@ -51,9 +55,7 @@ export default function EmployeeDeliverablesPage() {
 			});
 			if (response.success) {
 				// Filter deliverables submitted by current user
-				const userDeliverables = (response.data || []).filter(
-					d => d.submittedBy === staffInfo?.id
-				);
+				const userDeliverables = (response.data || []).filter((d) => d.submittedBy === staffInfo?.id);
 				setDeliverables(userDeliverables);
 			}
 		} catch (error: any) {
@@ -67,8 +69,8 @@ export default function EmployeeDeliverablesPage() {
 	const loadProjects = async () => {
 		try {
 			const response = await projectService.getProjects({ limit: 1000 });
-			if (response && typeof response === 'object') {
-				if ('success' in response && (response as any).success) {
+			if (response && typeof response === "object") {
+				if ("success" in response && (response as any).success) {
 					const backendResponse = response as any;
 					const projectData = backendResponse.data;
 					if (Array.isArray(projectData)) {
@@ -79,7 +81,7 @@ export default function EmployeeDeliverablesPage() {
 				}
 			}
 		} catch (error: any) {
-			console.error('Error loading projects:', error);
+			console.error("Error loading projects:", error);
 		}
 	};
 
@@ -96,9 +98,7 @@ export default function EmployeeDeliverablesPage() {
 			reader.onloadend = () => {
 				const base64String = reader.result as string;
 				// Remove data URL prefix if present
-				const base64Data = base64String.includes(',') 
-					? base64String.split(',')[1] 
-					: base64String;
+				const base64Data = base64String.includes(",") ? base64String.split(",")[1] : base64String;
 
 				setFormData({
 					...formData,
@@ -154,7 +154,7 @@ export default function EmployeeDeliverablesPage() {
 					category: "Document",
 					title: "",
 					description: "",
-					submissionDate: new Date().toISOString().split('T')[0],
+					submissionDate: new Date().toISOString().split("T")[0],
 					status: "pending_review",
 					fileData: null,
 					fileName: null,
@@ -193,34 +193,42 @@ export default function EmployeeDeliverablesPage() {
 	};
 
 	const getStatusLabel = (status: string) => {
-		return status.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+		return status
+			.split("_")
+			.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+			.join(" ");
 	};
 
 	return (
 		<div className="space-y-6">
 			<div className="flex items-center justify-between">
 				<div>
-					<Title as="h1" className="text-3xl font-bold">My Deliverables</Title>
+					<Title as="h1" className="text-3xl font-bold">
+						My Deliverables
+					</Title>
 					<Text className="text-muted-foreground mt-1">Manage your project deliverables</Text>
 				</div>
 				<div className="flex items-center gap-3">
-					<Button 
+					<Button
 						variant="outline"
 						onClick={() => {
 							const staffId = staffInfo?.id || staffInfo?.dbId;
 							if (staffId) {
-								window.open(`/team-skills/employees/${staffId}`, '_blank');
+								window.open(`/team-skills/employees/${staffId}`, "_blank");
 							}
 						}}
 					>
 						<Icon icon="solar:diagram-bold-duotone" size={16} className="mr-2" />
 						View in Team Skills
 					</Button>
-					<Button onClick={() => setShowSubmitDialog(true)}>
-						<Icon icon="solar:add-circle-bold-duotone" size={16} className="mr-2" />
-						Submit Deliverable
-					</Button>
+					{!isViewerPortal && (
+						<Button onClick={() => setShowSubmitDialog(true)}>
+							<Icon icon="solar:add-circle-bold-duotone" size={16} className="mr-2" />
+							Submit Deliverable
+						</Button>
+					)}
 				</div>
+			</div>
 
 			<Card>
 				<CardHeader>
@@ -255,18 +263,18 @@ export default function EmployeeDeliverablesPage() {
 											<Text className="font-mono text-sm">{deliverable.id}</Text>
 										</TableCell>
 										<TableCell className="font-medium">{deliverable.title}</TableCell>
-										<TableCell>
-											{deliverable.projectName || deliverable.projectCode || "N/A"}
-										</TableCell>
+										<TableCell>{deliverable.projectName || deliverable.projectCode || "N/A"}</TableCell>
 										<TableCell>
 											<Badge variant="secondary">{deliverable.category || "Document"}</Badge>
 										</TableCell>
 										<TableCell>
-											{deliverable.submissionDate ? format(new Date(deliverable.submissionDate), 'MMM dd, yyyy') : 'N/A'}
+											{deliverable.submissionDate
+												? format(new Date(deliverable.submissionDate), "MMM dd, yyyy")
+												: "N/A"}
 										</TableCell>
 										<TableCell>
-											<Badge className={getStatusColor(deliverable.status || 'draft')}>
-												{getStatusLabel(deliverable.status || 'draft')}
+											<Badge className={getStatusColor(deliverable.status || "draft")}>
+												{getStatusLabel(deliverable.status || "draft")}
 											</Badge>
 										</TableCell>
 										<TableCell>
@@ -292,28 +300,33 @@ export default function EmployeeDeliverablesPage() {
 							<Icon icon="solar:add-circle-bold-duotone" size={20} />
 							Submit New Deliverable
 						</DialogTitle>
-						<DialogDescription>
-							Submit a new deliverable for review
-						</DialogDescription>
+						<DialogDescription>Submit a new deliverable for review</DialogDescription>
 					</DialogHeader>
 					<div className="space-y-4 py-4">
 						<div className="grid grid-cols-2 gap-4">
 							<div>
 								<Label htmlFor="project">Project *</Label>
 								<Select
-									value={formData.projectId?.toString() || ""}
-									onValueChange={(value) => setFormData({ ...formData, projectId: parseInt(value) || null })}
+									value={formData.projectId != null ? String(formData.projectId) : "none"}
+									onValueChange={(value) =>
+										setFormData({
+											...formData,
+											projectId: value === "none" ? null : parseInt(value, 10),
+										})
+									}
 								>
 									<SelectTrigger id="project">
 										<SelectValue placeholder="Select project" />
 									</SelectTrigger>
 									<SelectContent>
-										<SelectItem value="">None</SelectItem>
-										{projects.map((project) => (
-											<SelectItem key={project.id} value={project.id?.toString() || ""}>
-												{project.name || project.projectId}
-											</SelectItem>
-										))}
+										<SelectItem value="none">None</SelectItem>
+										{projects
+											.filter((project) => project.id)
+											.map((project) => (
+												<SelectItem key={project.id} value={String(project.id)}>
+													{project.name || project.projectId}
+												</SelectItem>
+											))}
 									</SelectContent>
 								</Select>
 							</div>
@@ -399,7 +412,7 @@ export default function EmployeeDeliverablesPage() {
 									category: "Document",
 									title: "",
 									description: "",
-									submissionDate: new Date().toISOString().split('T')[0],
+									submissionDate: new Date().toISOString().split("T")[0],
 									status: "pending_review",
 									fileData: null,
 									fileName: null,
@@ -414,7 +427,9 @@ export default function EmployeeDeliverablesPage() {
 						</Button>
 						<Button
 							onClick={handleSubmit}
-							disabled={isSubmitting || !formData.title || !formData.type || !formData.submissionDate || !formData.fileData}
+							disabled={
+								isSubmitting || !formData.title || !formData.type || !formData.submissionDate || !formData.fileData
+							}
 						>
 							{isSubmitting ? (
 								<>

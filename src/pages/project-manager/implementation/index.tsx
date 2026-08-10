@@ -9,17 +9,14 @@ import { Progress } from "@/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { toast } from "sonner";
-import { useCurrentUserDepartment } from "@/hooks/use-current-user-department";
-import { useStaffInfo } from "@/store/staffStore";
 import projectService, { type Project } from "@/api/services/projectService";
 import { useCurrencyFormat } from "@/hooks/use-currency-format";
 import { Text } from "@/ui/typography";
+import { resolveProjectDbId, resolveProjectRouteId } from "@/utils/project-utils";
 
 export default function ImplementationProjectsPage() {
 	const navigate = useNavigate();
 	const { formatCurrency } = useCurrencyFormat();
-	const { departmentId, departmentName, hasDepartment } = useCurrentUserDepartment();
-	const staff = useStaffInfo();
 	const [projects, setProjects] = useState<Project[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [searchTerm, setSearchTerm] = useState("");
@@ -27,30 +24,23 @@ export default function ImplementationProjectsPage() {
 
 	useEffect(() => {
 		loadProjects();
-	}, [departmentId, departmentName, staff]);
+	}, []);
 
 	const loadProjects = async () => {
 		try {
 			setIsLoading(true);
-			
-			// Filter by assigned_to (user email) and department
-			// The backend will automatically filter by user email from the authenticated user
-			// We just need to pass department filter if available
-			const params: any = { limit: 1000 };
-			if (hasDepartment && departmentId) {
-				params.departmentId = departmentId;
-			} else if (hasDepartment && departmentName) {
-				params.department = departmentName;
-			}
 
-			const response = await projectService.getProjects(params);
+			const response = await projectService.getProjects({ limit: 1000 });
 			if (response.success && response.data) {
 				const projectsData = Array.isArray(response.data) ? response.data : [];
 				setProjects(projectsData);
+			} else {
+				setProjects([]);
 			}
 		} catch (error: any) {
 			console.error("Error loading projects:", error);
 			toast.error("Failed to load implementation projects");
+			setProjects([]);
 		} finally {
 			setIsLoading(false);
 		}
@@ -84,29 +74,30 @@ export default function ImplementationProjectsPage() {
 		return phaseMap[status] || status;
 	};
 
-	const filteredProjects = projects.filter(project => {
-		const matchesSearch = !searchTerm || 
+	const filteredProjects = projects.filter((project) => {
+		const matchesSearch =
+			!searchTerm ||
 			project.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
 			project.client?.toLowerCase().includes(searchTerm.toLowerCase());
-		
+
 		const matchesStatus = selectedStatus === "all" || project.status === selectedStatus;
-		
+
 		return matchesSearch && matchesStatus;
 	});
 
 	const stats = {
 		total: projects.length,
-		planning: projects.filter(p => p.status === "planning").length,
-		implementation: projects.filter(p => p.status === "ongoing").length,
-		review: projects.filter(p => p.status === "near_completion").length,
-		completed: projects.filter(p => p.status === "completed").length,
-		atRisk: projects.filter(p => p.status === "overdue" || p.priority === "critical" || p.priority === "high").length,
+		planning: projects.filter((p) => p.status === "planning").length,
+		implementation: projects.filter((p) => p.status === "ongoing").length,
+		review: projects.filter((p) => p.status === "near_completion").length,
+		completed: projects.filter((p) => p.status === "completed").length,
+		atRisk: projects.filter((p) => p.status === "overdue" || p.priority === "critical" || p.priority === "high").length,
 	};
 
 	const handleViewProject = (project: Project) => {
-		const id = project.id || project.dbId;
-		if (id) {
-			navigate(`/project-manager/implementation/${id}`);
+		const routeId = resolveProjectRouteId(project);
+		if (routeId) {
+			navigate(`/project-manager/implementation/${routeId}`);
 		}
 	};
 
@@ -115,9 +106,7 @@ export default function ImplementationProjectsPage() {
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Implementation Projects</h1>
-					<Text className="text-gray-600 mt-1">
-						Manage project implementation from initiation to closure
-					</Text>
+					<Text className="text-gray-600 mt-1">Manage project implementation from initiation to closure</Text>
 				</div>
 			</div>
 
@@ -252,20 +241,16 @@ export default function ImplementationProjectsPage() {
 										</TableCell>
 										<TableCell>
 											<Badge variant={getStatusBadgeVariant(project.status)}>
-												{project.status?.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase()) || "N/A"}
+												{project.status?.replace("_", " ").replace(/\b\w/g, (l) => l.toUpperCase()) || "N/A"}
 											</Badge>
 										</TableCell>
 										<TableCell>
 											{formatCurrency(project.spent || 0)} / {formatCurrency(project.budget || 0)}
 										</TableCell>
 										<TableCell>
-											<Button
-												variant="outline"
-												size="sm"
-												onClick={() => handleViewProject(project)}
-											>
-												<Icon icon="solar:eye-bold-duotone" size={16} className="mr-2" />
-												View Details
+											<Button variant="outline" size="sm" onClick={() => handleViewProject(project)}>
+												<Icon icon="solar:settings-bold-duotone" size={16} className="mr-2" />
+												Manage Project
 											</Button>
 										</TableCell>
 									</TableRow>

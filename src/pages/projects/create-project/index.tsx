@@ -63,42 +63,63 @@ export default function CreateProject() {
 	const loadApprovedOpportunities = async () => {
 		try {
 			setIsLoadingOpportunities(true);
-			console.log('📋 Loading approved opportunities...');
-			
+			console.log("📋 Loading approved opportunities...");
+
 			// Fetch only approved opportunities from backend using decision filter
 			const response = await opportunityService.getOpportunities({
-				decision: 'approved', // Filter by approved decision on backend
+				decision: "approved", // Filter by approved decision on backend
 				limit: 1000, // Get all approved opportunities
 				includeAll: true, // Include all opportunities regardless of assignment
 			});
-			
-			console.log('📋 Approved opportunities response:', response);
-			console.log('📋 Response type:', Array.isArray(response) ? 'array' : typeof response);
-			console.log('📋 Response success:', (response as any)?.success);
-			console.log('📋 Response data type:', Array.isArray((response as any)?.data) ? 'array' : typeof (response as any)?.data);
-			console.log('📋 Response length:', Array.isArray(response) ? response.length : Array.isArray((response as any)?.data) ? (response as any).data.length : 'N/A');
-			
+
+			console.log("📋 Approved opportunities response:", response);
+			console.log("📋 Response type:", Array.isArray(response) ? "array" : typeof response);
+			console.log("📋 Response success:", (response as any)?.success);
+			console.log(
+				"📋 Response data type:",
+				Array.isArray((response as any)?.data) ? "array" : typeof (response as any)?.data,
+			);
+			console.log(
+				"📋 Response length:",
+				Array.isArray(response)
+					? response.length
+					: Array.isArray((response as any)?.data)
+						? (response as any).data.length
+						: "N/A",
+			);
+
 			// Handle different response structures
 			let opportunitiesArray: Opportunity[] = [];
-			
+
 			if (Array.isArray(response)) {
 				// Response is directly an array
-				console.log('📋 Response is directly an array');
+				console.log("📋 Response is directly an array");
 				opportunitiesArray = response;
-			} else if (response && typeof response === 'object' && 'success' in response && (response as any).success && (response as any).data) {
+			} else if (
+				response &&
+				typeof response === "object" &&
+				"success" in response &&
+				(response as any).success &&
+				(response as any).data
+			) {
 				// Response has {success: true, data: [...]} structure
-				console.log('📋 Response has success/data structure');
+				console.log("📋 Response has success/data structure");
 				opportunitiesArray = Array.isArray((response as any).data) ? (response as any).data : [];
-			} else if (response && typeof response === 'object' && 'data' in response && Array.isArray((response as any).data)) {
+			} else if (
+				response &&
+				typeof response === "object" &&
+				"data" in response &&
+				Array.isArray((response as any).data)
+			) {
 				// Response has {data: [...]} structure
-				console.log('📋 Response has data array structure');
+				console.log("📋 Response has data array structure");
 				opportunitiesArray = (response as any).data;
 			} else {
-				console.warn('📋 Unexpected response structure:', response);
+				console.warn("📋 Unexpected response structure:", response);
 				setApprovedOpportunities([]);
 				return;
 			}
-			
+
 			// Filter by approved decision
 			const approved = opportunitiesArray.filter((opp: Opportunity) => {
 				const isApproved = opp.decision === "approved";
@@ -107,20 +128,25 @@ export default function CreateProject() {
 				}
 				return isApproved;
 			});
-			
-			console.log('📋 Total opportunities received:', opportunitiesArray.length);
-			console.log('📋 Filtered approved opportunities:', approved.length);
-			console.log('📋 Approved opportunities:', approved.map(o => ({ id: o.id, name: o.name, decision: o.decision })));
+
+			console.log("📋 Total opportunities received:", opportunitiesArray.length);
+			console.log("📋 Filtered approved opportunities:", approved.length);
+			console.log(
+				"📋 Approved opportunities:",
+				approved.map((o) => ({ id: o.id, name: o.name, decision: o.decision })),
+			);
 			setApprovedOpportunities(approved);
-			
+
 			if (approved.length === 0) {
-				toast.info('No approved opportunities found. Please approve an opportunity first.');
+				toast.info("No approved opportunities found. Please approve an opportunity first.");
 			} else {
-				console.log(`✅ Successfully loaded ${approved.length} approved opportunity${approved.length !== 1 ? 'ies' : ''}`);
+				console.log(
+					`✅ Successfully loaded ${approved.length} approved opportunity${approved.length !== 1 ? "ies" : ""}`,
+				);
 			}
 		} catch (error: any) {
-			console.error('❌ Error loading approved opportunities:', error);
-			toast.error(error.message || 'Failed to load approved opportunities');
+			console.error("❌ Error loading approved opportunities:", error);
+			toast.error(error.message || "Failed to load approved opportunities");
 			setApprovedOpportunities([]);
 		} finally {
 			setIsLoadingOpportunities(false);
@@ -132,9 +158,9 @@ export default function CreateProject() {
 		try {
 			setIsLoadingStaff(true);
 			const response = await staffService.getStaffList({ limit: 100 });
-			
-			if (response && typeof response === 'object') {
-				if ('success' in response && (response as any).success) {
+
+			if (response && typeof response === "object") {
+				if ("success" in response && (response as any).success) {
 					const backendResponse = response as any;
 					const staffData = backendResponse.data;
 					if (Array.isArray(staffData)) {
@@ -145,8 +171,8 @@ export default function CreateProject() {
 				}
 			}
 		} catch (error: any) {
-			console.error('Error loading staff members:', error);
-			toast.error(error.message || 'Failed to load staff members');
+			console.error("Error loading staff members:", error);
+			toast.error(error.message || "Failed to load staff members");
 		} finally {
 			setIsLoadingStaff(false);
 		}
@@ -157,35 +183,38 @@ export default function CreateProject() {
 		try {
 			setIsLoadingDepartments(true);
 			const response = await departmentService.getDepartments();
-			
-			console.log('📋 loadDepartments - Full response:', response);
-			
-			if (response && typeof response === 'object') {
-				if ('success' in response && (response as any).success) {
+
+			console.log("📋 loadDepartments - Full response:", response);
+
+			if (response && typeof response === "object") {
+				if ("success" in response && (response as any).success) {
 					const backendResponse = response as any;
 					const deptData = backendResponse.data;
-					console.log('📋 loadDepartments - Extracted data:', deptData);
-					console.log('📋 loadDepartments - Is array?', Array.isArray(deptData));
-					
+					console.log("📋 loadDepartments - Extracted data:", deptData);
+					console.log("📋 loadDepartments - Is array?", Array.isArray(deptData));
+
 					if (Array.isArray(deptData)) {
-						console.log('📋 loadDepartments - Setting departments, count:', deptData.length);
-						console.log('📋 loadDepartments - Department names:', deptData.map((d: any) => d.name || d.id));
+						console.log("📋 loadDepartments - Setting departments, count:", deptData.length);
+						console.log(
+							"📋 loadDepartments - Department names:",
+							deptData.map((d: any) => d.name || d.id),
+						);
 						setDepartments(deptData);
 					} else {
-						console.warn('📋 loadDepartments - Data is not an array:', typeof deptData, deptData);
+						console.warn("📋 loadDepartments - Data is not an array:", typeof deptData, deptData);
 					}
 				} else if (Array.isArray(response)) {
-					console.log('📋 loadDepartments - Response is directly an array, count:', response.length);
+					console.log("📋 loadDepartments - Response is directly an array, count:", response.length);
 					setDepartments(response);
 				} else {
-					console.warn('📋 loadDepartments - Unexpected response structure:', response);
+					console.warn("📋 loadDepartments - Unexpected response structure:", response);
 				}
 			} else {
-				console.warn('📋 loadDepartments - Invalid response:', response);
+				console.warn("📋 loadDepartments - Invalid response:", response);
 			}
 		} catch (error: any) {
-			console.error('Error loading departments:', error);
-			toast.error(error.message || 'Failed to load departments');
+			console.error("Error loading departments:", error);
+			toast.error(error.message || "Failed to load departments");
 			setDepartments([]);
 		} finally {
 			setIsLoadingDepartments(false);
@@ -204,21 +233,21 @@ export default function CreateProject() {
 
 	// Debug: Log when departments state changes
 	useEffect(() => {
-		console.log('📋 Departments state changed:', departments.length, departments);
+		console.log("📋 Departments state changed:", departments.length, departments);
 	}, [departments]);
 
 	// Debug: Log when approved opportunities state changes
 	useEffect(() => {
-		console.log('📋 Approved opportunities state changed:', approvedOpportunities.length, approvedOpportunities);
+		console.log("📋 Approved opportunities state changed:", approvedOpportunities.length, approvedOpportunities);
 	}, [approvedOpportunities]);
 
 	// Auto-fill department from URL params or user's department (for department director)
 	useEffect(() => {
 		if (departments.length > 0) {
 			// First try URL params
-			const departmentParam = searchParams.get('department');
+			const departmentParam = searchParams.get("department");
 			if (departmentParam) {
-				const dept = departments.find(d => d.name === decodeURIComponent(departmentParam));
+				const dept = departments.find((d) => d.name === decodeURIComponent(departmentParam));
 				if (dept) {
 					setFormData((prev) => ({
 						...prev,
@@ -227,10 +256,10 @@ export default function CreateProject() {
 					return;
 				}
 			}
-			
+
 			// If no URL param, try user's department
 			if (hasDepartment && departmentName) {
-				const dept = departments.find(d => d.name === departmentName);
+				const dept = departments.find((d) => d.name === departmentName);
 				if (dept) {
 					setFormData((prev) => ({
 						...prev,
@@ -244,35 +273,33 @@ export default function CreateProject() {
 	// Handle opportunity selection - auto-fill form when opportunity is selected
 	useEffect(() => {
 		if (projectSource === "opportunity" && selectedOpportunityId) {
-			const opportunity = approvedOpportunities.find(
-				(opp) => {
-					const oppId = opp.dbId?.toString() || opp.id || "";
-					return oppId === selectedOpportunityId;
-				}
-			);
-			
-			console.log('📋 Opportunity selection - selectedOpportunityId:', selectedOpportunityId);
-			console.log('📋 Opportunity selection - found opportunity:', opportunity);
-			console.log('📋 Opportunity selection - approvedOpportunities count:', approvedOpportunities.length);
-			
+			const opportunity = approvedOpportunities.find((opp) => {
+				const oppId = opp.dbId?.toString() || opp.id || "";
+				return oppId === selectedOpportunityId;
+			});
+
+			console.log("📋 Opportunity selection - selectedOpportunityId:", selectedOpportunityId);
+			console.log("📋 Opportunity selection - found opportunity:", opportunity);
+			console.log("📋 Opportunity selection - approvedOpportunities count:", approvedOpportunities.length);
+
 			if (opportunity) {
-				console.log('📋 Auto-filling form from opportunity:', opportunity.name);
-				
+				console.log("📋 Auto-filling form from opportunity:", opportunity.name);
+
 				// Parse assigned team members from opportunity (only if staff members are loaded)
 				let assignedTeamMemberIds: number[] = [];
 				let firstAssignedStaff: StaffUser | null = null;
-				
+
 				if (staffMembers.length > 0 && opportunity.assignedTo) {
 					// assignedTo is a comma-separated string of emails
 					const assignedEmails = opportunity.assignedTo
-						.split(',')
-						.map(email => email.trim())
-						.filter(email => email.length > 0);
-					
+						.split(",")
+						.map((email) => email.trim())
+						.filter((email) => email.length > 0);
+
 					// Find staff members by email and get their IDs
-					const assignedStaff = staffMembers.filter(staff => assignedEmails.includes(staff.email));
-					assignedTeamMemberIds = assignedStaff.map(staff => staff.id);
-					
+					const assignedStaff = staffMembers.filter((staff) => assignedEmails.includes(staff.email));
+					assignedTeamMemberIds = assignedStaff.map((staff) => staff.id);
+
 					// Get first assigned staff member for manager
 					if (assignedStaff.length > 0) {
 						firstAssignedStaff = assignedStaff[0];
@@ -281,19 +308,23 @@ export default function CreateProject() {
 
 				// Map urgency to priority
 				const urgencyToPriority: Record<string, string> = {
-					'low': 'Low',
-					'medium': 'Medium',
-					'high': 'High',
-					'critical': 'Critical'
+					not_urgent: "Low",
+					urgent: "High",
+					very_urgent: "Critical",
+					past_due: "Critical",
+					low: "Low",
+					medium: "Medium",
+					high: "High",
+					critical: "Critical",
 				};
-				const priority = urgencyToPriority[opportunity.urgency] || 'Medium';
+				const priority = urgencyToPriority[opportunity.urgency] || "Medium";
 
 				// Format dates
 				const formatDateForInput = (dateString: string | null | undefined): string => {
 					if (!dateString) return "";
 					try {
 						const date = new Date(dateString);
-						return date.toISOString().split('T')[0];
+						return date.toISOString().split("T")[0];
 					} catch {
 						return "";
 					}
@@ -304,9 +335,7 @@ export default function CreateProject() {
 				const startDate = formatDateForInput(opportunity.operationDate);
 
 				// Set manager from first assigned staff member
-				const manager = firstAssignedStaff 
-					? `${firstAssignedStaff.firstName} ${firstAssignedStaff.lastName}`
-					: "";
+				const manager = firstAssignedStaff ? `${firstAssignedStaff.firstName} ${firstAssignedStaff.lastName}` : "";
 
 				// Use country as location if available
 				const location = opportunity.country || "";
@@ -327,10 +356,13 @@ export default function CreateProject() {
 				}));
 
 				// Show success message
-				toast.success(`Project form filled from opportunity: ${opportunity.name || 'Selected opportunity'}`);
+				toast.success(`Project form filled from opportunity: ${opportunity.name || "Selected opportunity"}`);
 			} else {
-				console.warn('📋 Opportunity not found for ID:', selectedOpportunityId);
-				console.warn('📋 Available opportunities:', approvedOpportunities.map(o => ({ id: o.id, dbId: o.dbId })));
+				console.warn("📋 Opportunity not found for ID:", selectedOpportunityId);
+				console.warn(
+					"📋 Available opportunities:",
+					approvedOpportunities.map((o) => ({ id: o.id, dbId: o.dbId })),
+				);
 			}
 		} else if (projectSource === "new") {
 			setFormData((prev) => ({
@@ -389,13 +421,13 @@ export default function CreateProject() {
 			const reader = new FileReader();
 			reader.onload = () => {
 				if (reader.result === null || reader.result === undefined) {
-					reject(new Error('FileReader result is null or undefined'));
+					reject(new Error("FileReader result is null or undefined"));
 					return;
 				}
 				// readAsDataURL always returns a string, but we'll ensure it's a string
-				const result = typeof reader.result === 'string' ? reader.result : String(reader.result);
+				const result = typeof reader.result === "string" ? reader.result : String(reader.result);
 				if (!result || result.length === 0) {
-					reject(new Error('Failed to read file data'));
+					reject(new Error("Failed to read file data"));
 					return;
 				}
 				resolve(result);
@@ -413,7 +445,7 @@ export default function CreateProject() {
 
 		for (let i = 0; i < files.length; i++) {
 			const file = files[i];
-			
+
 			// Check file size (validate BEFORE processing)
 			if (file.size > maxSize) {
 				toast.error(`File "${file.name}" exceeds 200MB limit. Current size: ${(file.size / 1024 / 1024).toFixed(2)}MB`);
@@ -422,35 +454,40 @@ export default function CreateProject() {
 
 			// Show loading message for large files (>10MB)
 			if (file.size > 10 * 1024 * 1024) {
-				toast.info(`Processing large file "${file.name}" (${(file.size / 1024 / 1024).toFixed(2)}MB). This may take a moment...`, {
-					duration: 5000,
-				});
+				toast.info(
+					`Processing large file "${file.name}" (${(file.size / 1024 / 1024).toFixed(2)}MB). This may take a moment...`,
+					{
+						duration: 5000,
+					},
+				);
 			}
 
 			// Convert to base64
 			try {
 				const base64 = await convertFileToBase64(file);
-				
+
 				// Ensure base64 is a string
-				if (typeof base64 !== 'string') {
+				if (typeof base64 !== "string") {
 					toast.error(`Failed to process file "${file.name}": Invalid data format`);
 					continue;
 				}
-				
+
 				// Extract base64 data (remove data URL prefix)
 				const base64Data = base64.includes(",") ? base64.split(",")[1] : base64;
-				
+
 				// Ensure base64Data is a string
-				if (typeof base64Data !== 'string' || base64Data.length === 0) {
+				if (typeof base64Data !== "string" || base64Data.length === 0) {
 					toast.error(`Failed to process file "${file.name}": Invalid base64 data`);
 					continue;
 				}
-				
+
 				// Double-check the base64 size (should not exceed ~267MB for 200MB file)
 				// MySQL max_allowed_packet is 300MB, so we add a safety margin
 				const maxBase64Size = 300 * 1024 * 1024; // 300MB max
 				if (base64Data.length > maxBase64Size) {
-					toast.error(`File "${file.name}" is too large after encoding (${(base64Data.length / 1024 / 1024).toFixed(2)}MB). Please upload a smaller file.`);
+					toast.error(
+						`File "${file.name}" is too large after encoding (${(base64Data.length / 1024 / 1024).toFixed(2)}MB). Please upload a smaller file.`,
+					);
 					continue;
 				}
 
@@ -458,8 +495,8 @@ export default function CreateProject() {
 					id: `${Date.now()}-${i}`,
 					name: file.name || "Untitled file",
 					file,
-					base64: typeof base64Data === 'string' ? base64Data : "", // Store only the base64 data without prefix
-					size: typeof file.size === 'number' ? file.size : 0,
+					base64: typeof base64Data === "string" ? base64Data : "", // Store only the base64 data without prefix
+					size: typeof file.size === "number" ? file.size : 0,
 					type: file.type || "application/octet-stream",
 				});
 
@@ -471,7 +508,9 @@ export default function CreateProject() {
 				}
 			} catch (error) {
 				console.error(`Error converting file ${file.name}:`, error);
-				toast.error(`Failed to process file "${file.name}". ${error instanceof Error ? error.message : 'Please try again.'}`);
+				toast.error(
+					`Failed to process file "${file.name}". ${error instanceof Error ? error.message : "Please try again."}`,
+				);
 			}
 		}
 
@@ -481,9 +520,9 @@ export default function CreateProject() {
 				documents: [...prev.documents, ...newFiles],
 			}));
 			// Only show generic success message if we didn't already show individual success messages
-			const hasLargeFiles = newFiles.some(f => f.size > 10 * 1024 * 1024);
+			const hasLargeFiles = newFiles.some((f) => f.size > 10 * 1024 * 1024);
 			if (!hasLargeFiles) {
-				toast.success(`${newFiles.length} file${newFiles.length !== 1 ? 's' : ''} added`);
+				toast.success(`${newFiles.length} file${newFiles.length !== 1 ? "s" : ""} added`);
 			}
 		}
 	};
@@ -491,7 +530,7 @@ export default function CreateProject() {
 	const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
 		handleFileSelect(e.target.files);
 		// Reset input to allow selecting the same file again
-		e.target.value = '';
+		e.target.value = "";
 	};
 
 	const removeDocument = (id: string) => {
@@ -531,26 +570,26 @@ export default function CreateProject() {
 	};
 
 	const formatFileSize = (bytes: number | undefined | null): string => {
-		if (!bytes || bytes === 0 || typeof bytes !== 'number' || isNaN(bytes)) return '0 Bytes';
+		if (!bytes || bytes === 0 || typeof bytes !== "number" || isNaN(bytes)) return "0 Bytes";
 		const k = 1024;
-		const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+		const sizes = ["Bytes", "KB", "MB", "GB"];
 		const i = Math.floor(Math.log(bytes) / Math.log(k));
-		return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+		return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + " " + sizes[i];
 	};
 
 	const getFileIcon = (type: string | undefined | null): string => {
-		if (!type || typeof type !== 'string') return 'solar:file-bold-duotone';
-		if (type.startsWith('image/')) return 'solar:gallery-bold-duotone';
-		if (type.includes('pdf')) return 'solar:file-text-bold-duotone';
-		if (type.includes('word') || type.includes('document')) return 'solar:document-text-bold-duotone';
-		if (type.includes('excel') || type.includes('spreadsheet')) return 'solar:table-bold-duotone';
-		if (type.includes('zip') || type.includes('rar')) return 'solar:archive-bold-duotone';
-		return 'solar:file-bold-duotone';
+		if (!type || typeof type !== "string") return "solar:file-bold-duotone";
+		if (type.startsWith("image/")) return "solar:gallery-bold-duotone";
+		if (type.includes("pdf")) return "solar:file-text-bold-duotone";
+		if (type.includes("word") || type.includes("document")) return "solar:document-text-bold-duotone";
+		if (type.includes("excel") || type.includes("spreadsheet")) return "solar:table-bold-duotone";
+		if (type.includes("zip") || type.includes("rar")) return "solar:archive-bold-duotone";
+		return "solar:file-bold-duotone";
 	};
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
-		
+
 		if (!formData.name || !formData.client || !formData.manager || !formData.startDate || !formData.endDate) {
 			toast.error("Please fill in all required fields");
 			return;
@@ -563,7 +602,7 @@ export default function CreateProject() {
 
 		try {
 			setIsSubmitting(true);
-			
+
 			const projectData: CreateProjectRequest = {
 				name: formData.name,
 				client: formData.client,
@@ -581,18 +620,18 @@ export default function CreateProject() {
 			};
 
 			const response = await projectService.createProject(projectData);
-			
+
 			if (response.success) {
 				// Save initial documents if any
 				if (formData.documents.length > 0 && response.data?.dbId) {
 					try {
 						const documentPromises = formData.documents.map(async (doc) => {
 							// Ensure all values are properly typed and have defaults
-							const docSize = typeof doc.size === 'number' && !isNaN(doc.size) ? doc.size : 0;
-							const docType = typeof doc.type === 'string' ? doc.type : "application/octet-stream";
-							const docName = typeof doc.name === 'string' ? doc.name : "Untitled file";
-							const docBase64 = typeof doc.base64 === 'string' ? doc.base64 : "";
-							
+							const docSize = typeof doc.size === "number" && !isNaN(doc.size) ? doc.size : 0;
+							const docType = typeof doc.type === "string" ? doc.type : "application/octet-stream";
+							const docName = typeof doc.name === "string" ? doc.name : "Untitled file";
+							const docBase64 = typeof doc.base64 === "string" ? doc.base64 : "";
+
 							const documentData: CreateDocumentRequest = {
 								projectId: response.data.dbId,
 								name: docName,
@@ -601,23 +640,25 @@ export default function CreateProject() {
 								fileData: docBase64,
 								permissions: "view_only",
 								status: "active",
-								uploadDate: new Date().toISOString().split('T')[0],
+								uploadDate: new Date().toISOString().split("T")[0],
 							};
-							
+
 							return documentService.createDocument(documentData);
 						});
-						
+
 						await Promise.all(documentPromises);
-						toast.success(`${formData.documents.length} document${formData.documents.length !== 1 ? 's' : ''} uploaded successfully`);
+						toast.success(
+							`${formData.documents.length} document${formData.documents.length !== 1 ? "s" : ""} uploaded successfully`,
+						);
 					} catch (docError: any) {
 						console.error("Error uploading documents:", docError);
 						toast.warning("Project created, but some documents failed to upload. You can upload them later.");
 					}
 				}
-				
+
 				toast.success(response.message || "Project created successfully");
 				// Navigate based on where the user came from
-				if (window.location.pathname.includes('/department-director')) {
+				if (window.location.pathname.includes("/department-director")) {
 					navigate("/department-director/projects");
 				} else {
 					navigate("/projects");
@@ -643,12 +684,12 @@ export default function CreateProject() {
 					</Title>
 					<Text className="text-muted-foreground">Set up a new construction or infrastructure project</Text>
 				</div>
-				<Button 
-					variant="outline" 
-					className="flex items-center gap-2" 
+				<Button
+					variant="outline"
+					className="flex items-center gap-2"
 					onClick={() => {
 						// Navigate based on where the user came from
-						if (window.location.pathname.includes('/department-director')) {
+						if (window.location.pathname.includes("/department-director")) {
 							navigate("/department-director/projects");
 						} else {
 							navigate("/projects");
@@ -707,13 +748,21 @@ export default function CreateProject() {
 									disabled={isLoadingOpportunities}
 								>
 									<SelectTrigger id="opportunity">
-										<SelectValue placeholder={isLoadingOpportunities ? "Loading opportunities..." : "Select an approved opportunity"} />
+										<SelectValue
+											placeholder={
+												isLoadingOpportunities ? "Loading opportunities..." : "Select an approved opportunity"
+											}
+										/>
 									</SelectTrigger>
 									<SelectContent>
 										{isLoadingOpportunities ? (
-											<SelectItem value="__loading__" disabled>Loading opportunities...</SelectItem>
+											<SelectItem value="__loading__" disabled>
+												Loading opportunities...
+											</SelectItem>
 										) : approvedOpportunities.length === 0 ? (
-											<SelectItem value="__no_opportunities__" disabled>No approved opportunities available</SelectItem>
+											<SelectItem value="__no_opportunities__" disabled>
+												No approved opportunities available
+											</SelectItem>
 										) : (
 											approvedOpportunities.map((opp) => {
 												// Use dbId if available, otherwise use id (opportunity_id string)
@@ -721,9 +770,9 @@ export default function CreateProject() {
 												return (
 													<SelectItem key={oppValue} value={oppValue}>
 														<div className="flex flex-col">
-															<span className="font-medium">{opp.name || 'Unnamed Opportunity'}</span>
+															<span className="font-medium">{opp.name || "Unnamed Opportunity"}</span>
 															<span className="text-xs text-muted-foreground">
-																{opp.client || 'No Client'} • {opp.id || opp.dbId || 'N/A'}
+																{opp.client || "No Client"} • {opp.id || opp.dbId || "N/A"}
 															</span>
 														</div>
 													</SelectItem>
@@ -732,49 +781,54 @@ export default function CreateProject() {
 										)}
 									</SelectContent>
 								</Select>
-								{selectedOpportunityId && (() => {
-									const selectedOpp = approvedOpportunities.find(
-										(opp) => opp.id === selectedOpportunityId || opp.dbId?.toString() === selectedOpportunityId
-									);
-									return selectedOpp ? (
-										<div className="p-4 bg-primary/5 border border-primary/20 rounded-lg space-y-2">
-											<div className="flex items-start gap-2">
-												<Icon icon="solar:info-circle-bold-duotone" className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
-												<div className="flex-1 space-y-1">
-													<Text className="text-sm font-semibold text-primary">
-														Selected Opportunity: {typeof selectedOpp.name === 'string' ? selectedOpp.name : 'Unknown'}
-													</Text>
-													<Text className="text-xs text-muted-foreground">
-														Project form has been automatically filled with details from this opportunity. 
-														You can modify any field as needed.
-													</Text>
-													<div className="grid grid-cols-2 gap-2 mt-2 text-xs">
-														<div>
-															<span className="font-medium">Client:</span> {typeof selectedOpp.client === 'string' ? selectedOpp.client : "N/A"}
-														</div>
-														<div>
-															<span className="font-medium">Value:</span> {
-																selectedOpp.value && typeof selectedOpp.value === 'number' 
-																	? `$${selectedOpp.value.toLocaleString()}` 
-																	: "N/A"
-															}
-														</div>
-														<div>
-															<span className="font-medium">Department:</span> {typeof selectedOpp.department === 'string' ? selectedOpp.department : "N/A"}
-														</div>
-														<div>
-															<span className="font-medium">Urgency:</span> {
-																selectedOpp.urgency && typeof selectedOpp.urgency === 'string'
+								{selectedOpportunityId &&
+									(() => {
+										const selectedOpp = approvedOpportunities.find(
+											(opp) => opp.id === selectedOpportunityId || opp.dbId?.toString() === selectedOpportunityId,
+										);
+										return selectedOpp ? (
+											<div className="p-4 bg-primary/5 border border-primary/20 rounded-lg space-y-2">
+												<div className="flex items-start gap-2">
+													<Icon
+														icon="solar:info-circle-bold-duotone"
+														className="h-5 w-5 text-primary flex-shrink-0 mt-0.5"
+													/>
+													<div className="flex-1 space-y-1">
+														<Text className="text-sm font-semibold text-primary">
+															Selected Opportunity:{" "}
+															{typeof selectedOpp.name === "string" ? selectedOpp.name : "Unknown"}
+														</Text>
+														<Text className="text-xs text-muted-foreground">
+															Project form has been automatically filled with details from this opportunity. You can
+															modify any field as needed.
+														</Text>
+														<div className="grid grid-cols-2 gap-2 mt-2 text-xs">
+															<div>
+																<span className="font-medium">Client:</span>{" "}
+																{typeof selectedOpp.client === "string" ? selectedOpp.client : "N/A"}
+															</div>
+															<div>
+																<span className="font-medium">Value:</span>{" "}
+																{selectedOpp.value && typeof selectedOpp.value === "number"
+																	? `$${selectedOpp.value.toLocaleString()}`
+																	: "N/A"}
+															</div>
+															<div>
+																<span className="font-medium">Department:</span>{" "}
+																{typeof selectedOpp.department === "string" ? selectedOpp.department : "N/A"}
+															</div>
+															<div>
+																<span className="font-medium">Urgency:</span>{" "}
+																{selectedOpp.urgency && typeof selectedOpp.urgency === "string"
 																	? selectedOpp.urgency.charAt(0).toUpperCase() + selectedOpp.urgency.slice(1)
-																	: "N/A"
-															}
+																	: "N/A"}
+															</div>
 														</div>
 													</div>
 												</div>
 											</div>
-										</div>
-									) : null;
-								})()}
+										) : null;
+									})()}
 							</div>
 						)}
 					</CardContent>
@@ -821,18 +875,24 @@ export default function CreateProject() {
 									disabled={isLoadingDepartments}
 								>
 									<SelectTrigger id="department">
-										<SelectValue placeholder={isLoadingDepartments ? "Loading departments..." : "Select department (optional)"} />
+										<SelectValue
+											placeholder={isLoadingDepartments ? "Loading departments..." : "Select department (optional)"}
+										/>
 									</SelectTrigger>
 									<SelectContent>
 										<SelectItem value="__none__">None</SelectItem>
 										{isLoadingDepartments ? (
-											<SelectItem value="__loading__" disabled>Loading departments...</SelectItem>
+											<SelectItem value="__loading__" disabled>
+												Loading departments...
+											</SelectItem>
 										) : departments.length === 0 ? (
-											<SelectItem value="__no_departments__" disabled>No departments available</SelectItem>
+											<SelectItem value="__no_departments__" disabled>
+												No departments available
+											</SelectItem>
 										) : (
 											departments.map((dept) => {
 												const deptId = dept.id || (dept as any).dbId || Math.random();
-												const deptName = dept.name || 'Unknown Department';
+												const deptName = dept.name || "Unknown Department";
 												return (
 													<SelectItem key={deptId} value={deptName}>
 														{deptName}
@@ -848,25 +908,26 @@ export default function CreateProject() {
 						<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 							<div className="space-y-2">
 								<Label htmlFor="manager">Project Manager *</Label>
-								<Select 
-									value={formData.manager} 
-									onValueChange={(value) => handleInputChange("manager", value)}
-								>
+								<Select value={formData.manager} onValueChange={(value) => handleInputChange("manager", value)}>
 									<SelectTrigger>
 										<SelectValue placeholder="Select project manager" />
 									</SelectTrigger>
 									<SelectContent>
 										{isLoadingStaff ? (
-											<SelectItem value="__loading__" disabled>Loading staff...</SelectItem>
+											<SelectItem value="__loading__" disabled>
+												Loading staff...
+											</SelectItem>
 										) : staffMembers.length === 0 ? (
-											<SelectItem value="__no_staff__" disabled>No staff members available</SelectItem>
+											<SelectItem value="__no_staff__" disabled>
+												No staff members available
+											</SelectItem>
 										) : (
 											staffMembers
-												.filter(staff => staff.status === "active")
+												.filter((staff) => staff.status === "active")
 												.map((staff) => (
 													<SelectItem key={staff.id} value={`${staff.firstName} ${staff.lastName}`}>
 														{staff.firstName} {staff.lastName} {staff.position ? `(${staff.position})` : ""}
-											</SelectItem>
+													</SelectItem>
 												))
 										)}
 									</SelectContent>
@@ -927,14 +988,14 @@ export default function CreateProject() {
 						</div>
 
 						<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-						<div className="space-y-2">
-							<Label htmlFor="budget">Budget (Optional)</Label>
-							<Input
-								id="budget"
+							<div className="space-y-2">
+								<Label htmlFor="budget">Budget (Optional)</Label>
+								<Input
+									id="budget"
 									type="number"
-								placeholder="Enter budget amount"
-								value={formData.budget}
-								onChange={(e) => handleInputChange("budget", e.target.value)}
+									placeholder="Enter budget amount"
+									value={formData.budget}
+									onChange={(e) => handleInputChange("budget", e.target.value)}
 									min="0"
 									step="0.01"
 								/>
@@ -976,7 +1037,9 @@ export default function CreateProject() {
 							<div className="mb-4 p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg">
 								<Text className="text-sm text-blue-900 dark:text-blue-100">
 									<Icon icon="solar:info-circle-bold-duotone" className="inline mr-2 h-4 w-4" />
-									<strong>Auto-selected:</strong> {formData.selectedTeam.length} team member{formData.selectedTeam.length !== 1 ? 's' : ''} from the selected opportunity. You can modify the selection as needed.
+									<strong>Auto-selected:</strong> {formData.selectedTeam.length} team member
+									{formData.selectedTeam.length !== 1 ? "s" : ""} from the selected opportunity. You can modify the
+									selection as needed.
 								</Text>
 							</div>
 						)}
@@ -990,58 +1053,57 @@ export default function CreateProject() {
 							</div>
 						) : (
 							<>
-						<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+								<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
 									{staffMembers
-										.filter(staff => staff.status === "active")
+										.filter((staff) => staff.status === "active")
 										.map((member) => {
 											const isSelected = formData.selectedTeam.includes(member.id);
 											return (
-								<div
-									key={member.id}
-									className={`p-4 border rounded-lg cursor-pointer transition-colors ${
-														isSelected
-															? "border-primary bg-primary/10"
-											: "border-gray-200 hover:border-gray-300"
-									}`}
-									onClick={() => handleTeamToggle(member.id)}
-								>
-									<div className="flex items-center gap-3">
-										<div
-											className={`w-4 h-4 rounded border-2 flex items-center justify-center ${
+												<div
+													key={member.id}
+													className={`p-4 border rounded-lg cursor-pointer transition-colors ${
+														isSelected ? "border-primary bg-primary/10" : "border-gray-200 hover:border-gray-300"
+													}`}
+													onClick={() => handleTeamToggle(member.id)}
+												>
+													<div className="flex items-center gap-3">
+														<div
+															className={`w-4 h-4 rounded border-2 flex items-center justify-center ${
 																isSelected ? "border-primary bg-primary" : "border-gray-300"
-											}`}
-										>
+															}`}
+														>
 															{isSelected && (
 																<Icon icon="solar:check-bold-duotone" size={12} className="text-primary-foreground" />
-											)}
-										</div>
+															)}
+														</div>
 														<Avatar className="h-10 w-10">
 															<AvatarImage src={member.profileImage || member.avatar} />
 															<AvatarFallback>
-																{(member.firstName?.[0] || '')}{(member.lastName?.[0] || '')}
+																{member.firstName?.[0] || ""}
+																{member.lastName?.[0] || ""}
 															</AvatarFallback>
 														</Avatar>
 														<div className="flex-1">
 															<Text className="font-medium">
 																{member.firstName} {member.lastName}
 															</Text>
-											<Text variant="body2" className="text-muted-foreground">
+															<Text variant="body2" className="text-muted-foreground">
 																{member.position || member.role}
-											</Text>
+															</Text>
 															{member.departmentName && (
 																<Badge variant="outline" className="text-xs mt-1">
 																	{member.departmentName}
 																</Badge>
 															)}
-										</div>
-									</div>
-								</div>
+														</div>
+													</div>
+												</div>
 											);
 										})}
-						</div>
+								</div>
 								<Text variant="body2" className="text-muted-foreground mt-4">
-									{formData.selectedTeam.length} team member{formData.selectedTeam.length !== 1 ? 's' : ''} selected
-						</Text>
+									{formData.selectedTeam.length} team member{formData.selectedTeam.length !== 1 ? "s" : ""} selected
+								</Text>
 							</>
 						)}
 					</CardContent>
@@ -1149,19 +1211,17 @@ export default function CreateProject() {
 									: "border-gray-300 hover:border-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900"
 							}`}
 						>
-							<Icon 
-								icon={isDragging ? "solar:cloud-storage-bold-duotone" : "solar:cloud-upload-bold-duotone"} 
-								size={48} 
-								className={`mx-auto mb-4 ${isDragging ? "text-primary" : "text-gray-400"}`} 
+							<Icon
+								icon={isDragging ? "solar:cloud-storage-bold-duotone" : "solar:cloud-upload-bold-duotone"}
+								size={48}
+								className={`mx-auto mb-4 ${isDragging ? "text-primary" : "text-gray-400"}`}
 							/>
-							<Text className="font-semibold mb-2">
-								{isDragging ? "Drop files here" : "Upload Project Documents"}
-							</Text>
+							<Text className="font-semibold mb-2">{isDragging ? "Drop files here" : "Upload Project Documents"}</Text>
 							<Text variant="body2" className="text-muted-foreground mb-4">
 								Drag and drop files here, or click to select files
 							</Text>
-							<Button 
-								type="button" 
+							<Button
+								type="button"
 								variant="outline"
 								onClick={(e) => {
 									e.stopPropagation();
@@ -1189,15 +1249,12 @@ export default function CreateProject() {
 											className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50 transition-colors"
 										>
 											<div className="flex items-center gap-3 flex-1 min-w-0">
-												<Icon 
-													icon={getFileIcon(doc.type)} 
-													size={24} 
-													className="text-primary flex-shrink-0" 
-												/>
+												<Icon icon={getFileIcon(doc.type)} size={24} className="text-primary flex-shrink-0" />
 												<div className="flex-1 min-w-0">
 													<Text className="font-medium truncate">{doc.name || "Untitled file"}</Text>
 													<Text variant="body2" className="text-muted-foreground">
-														{formatFileSize(typeof doc.size === 'number' ? doc.size : 0)} • {typeof doc.type === 'string' ? doc.type : "Unknown type"}
+														{formatFileSize(typeof doc.size === "number" ? doc.size : 0)} •{" "}
+														{typeof doc.type === "string" ? doc.type : "Unknown type"}
 													</Text>
 												</div>
 											</div>
@@ -1220,12 +1277,12 @@ export default function CreateProject() {
 
 				{/* Submit Buttons */}
 				<div className="flex items-center justify-end gap-4">
-					<Button 
-						type="button" 
-						variant="outline" 
+					<Button
+						type="button"
+						variant="outline"
 						onClick={() => {
 							// Navigate based on where the user came from
-							if (window.location.pathname.includes('/department-director')) {
+							if (window.location.pathname.includes("/department-director")) {
 								navigate("/department-director/projects");
 							} else {
 								navigate("/projects");
@@ -1242,8 +1299,8 @@ export default function CreateProject() {
 							</>
 						) : (
 							<>
-						<Icon icon="solar:check-circle-bold-duotone" size={16} />
-						Create Project
+								<Icon icon="solar:check-circle-bold-duotone" size={16} />
+								Create Project
 							</>
 						)}
 					</Button>

@@ -25,6 +25,7 @@ import departmentService from "@/api/services/departmentService";
 import type { StaffUser } from "@/api/services/staffService";
 import type { Role } from "@/api/services/roleService";
 import type { Department } from "@/api/services/departmentService";
+import { useConfirm } from "@/components/confirm-dialog";
 
 // Staff statistics interface
 interface StaffStats {
@@ -59,12 +60,16 @@ const CONTROL_PANELS = [
 	{ value: "logistic-project", label: "Logistic Project Control Panel" },
 	{ value: "department-director", label: "Department Director Control Panel" },
 	{ value: "project-manager", label: "Project Manager Control Panel" },
+	{ value: "contributor", label: "Contributor Control Panel" },
+	{ value: "viewer", label: "Viewer Control Panel" },
+	{ value: "project-team", label: "Project Team Portal" },
 	{ value: "team-skills", label: "Team Skills Control Panel" },
 	{ value: "employee", label: "Employee Control Panel" },
 	{ value: "driver", label: "Driver Control Panel" },
 ] as const;
 
 export default function StaffUsersPage() {
+	const { confirm } = useConfirm();
 	const navigate = useNavigate();
 	const [searchTerm, setSearchTerm] = useState("");
 	const [roleFilter, setRoleFilter] = useState<string>("all");
@@ -81,7 +86,7 @@ export default function StaffUsersPage() {
 	const [newPassword, setNewPassword] = useState("");
 	const [confirmPassword, setConfirmPassword] = useState("");
 	const [isResettingPassword, setIsResettingPassword] = useState(false);
-	
+
 	// API state
 	const [staffUsers, setStaffUsers] = useState<StaffUser[]>([]);
 	const [roles, setRoles] = useState<Role[]>([]);
@@ -109,12 +114,12 @@ export default function StaffUsersPage() {
 
 			const response = await staffService.getStaffList(params);
 			// Service should return the backend response: { success: true, data: StaffUser[], pagination: {...}, stats: {...} }
-			
-			if (response && typeof response === 'object') {
+
+			if (response && typeof response === "object") {
 				// Check if response has success property (backend response structure)
-				if ('success' in response && (response as any).success) {
+				if ("success" in response && (response as any).success) {
 					const backendResponse = response as any;
-					
+
 					// Extract staff data array
 					const staffData = backendResponse.data;
 					if (Array.isArray(staffData)) {
@@ -125,14 +130,14 @@ export default function StaffUsersPage() {
 					} else {
 						setStaffUsers([]);
 					}
-					
+
 					// Handle pagination
 					if (backendResponse.pagination) {
 						const total = backendResponse.pagination.total || 0;
 						setTotalCount(total);
 						setTotalPages(Math.ceil(total / 10));
 					}
-					
+
 					// Update stats from response
 					if (backendResponse.stats) {
 						setStats({
@@ -146,21 +151,21 @@ export default function StaffUsersPage() {
 					// Fallback: response is directly an array
 					setStaffUsers(response);
 				} else {
-					console.warn('Unexpected response format:', response);
+					console.warn("Unexpected response format:", response);
 					setStaffUsers([]);
 				}
 			} else {
-				console.warn('Invalid response:', response);
+				console.warn("Invalid response:", response);
 				setStaffUsers([]);
 			}
 		} catch (error: any) {
-			console.error('Error loading staff data:', error);
-			console.error('Error details:', {
+			console.error("Error loading staff data:", error);
+			console.error("Error details:", {
 				message: error.message,
 				response: error.response,
-				stack: error.stack
+				stack: error.stack,
 			});
-			toast.error(error.message || 'Failed to load staff data');
+			toast.error(error.message || "Failed to load staff data");
 			setStaffUsers([]);
 		} finally {
 			setIsLoading(false);
@@ -173,9 +178,9 @@ export default function StaffUsersPage() {
 			const response = await staffService.getStaffStats();
 			// Service returns: { success: true, data: { total, active, pending, inactive, ... } }
 			// Or directly: { total, active, pending, inactive, ... }
-			if (response && typeof response === 'object') {
+			if (response && typeof response === "object") {
 				// Check if it's the backend response structure
-				if ('success' in response && (response as any).success && (response as any).data) {
+				if ("success" in response && (response as any).success && (response as any).data) {
 					const statsData = (response as any).data;
 					setStats({
 						total: statsData.total || 0,
@@ -194,7 +199,7 @@ export default function StaffUsersPage() {
 				}
 			}
 		} catch (error) {
-			console.error('Error loading stats:', error);
+			console.error("Error loading stats:", error);
 		}
 	};
 
@@ -212,8 +217,8 @@ export default function StaffUsersPage() {
 				setRoles([]);
 			}
 		} catch (error) {
-			console.error('Error loading roles:', error);
-			toast.error('Failed to load roles');
+			console.error("Error loading roles:", error);
+			toast.error("Failed to load roles");
 			setRoles([]);
 		} finally {
 			setIsLoadingRoles(false);
@@ -235,8 +240,8 @@ export default function StaffUsersPage() {
 				setDepartments([]);
 			}
 		} catch (error) {
-			console.error('Error loading departments:', error);
-			toast.error('Failed to load departments');
+			console.error("Error loading departments:", error);
+			toast.error("Failed to load departments");
 			setDepartments([]);
 		} finally {
 			setIsLoadingDepartments(false);
@@ -256,11 +261,12 @@ export default function StaffUsersPage() {
 			return [];
 		}
 		if (selectedTab === "all") return staffUsers;
-		if (selectedTab === "active") return staffUsers.filter(staff => staff.status === "active");
-		if (selectedTab === "pending") return staffUsers.filter(staff => staff.status === "pending");
-		if (selectedTab === "managers") return staffUsers.filter(staff => 
-			staff.role === "manager" || staff.role === "project_manager" || staff.role === "admin"
-		);
+		if (selectedTab === "active") return staffUsers.filter((staff) => staff.status === "active");
+		if (selectedTab === "pending") return staffUsers.filter((staff) => staff.status === "pending");
+		if (selectedTab === "managers")
+			return staffUsers.filter(
+				(staff) => staff.role === "manager" || staff.role === "project_manager" || staff.role === "admin",
+			);
 		return staffUsers;
 	};
 
@@ -284,23 +290,24 @@ export default function StaffUsersPage() {
 	};
 
 	const handleDeleteStaff = async (staff: StaffUser) => {
-		if (confirm(`Are you sure you want to delete ${staff.firstName} ${staff.lastName}?`)) {
-			try {
-				setIsUpdating(true);
-				const response = await staffService.deleteStaff(staff.id);
-				if (response?.success !== false) {
-					toast.success(response?.message || 'Staff member deleted successfully');
-					loadStaffData();
-					loadStats();
-				} else {
-					toast.error(response?.message || 'Failed to delete staff member');
-				}
-			} catch (error: any) {
-				console.error('Error deleting staff:', error);
-				toast.error(error?.message || 'Failed to delete staff member');
-			} finally {
-				setIsUpdating(false);
+		if (!(await confirm(`Are you sure you want to delete ${staff.firstName} ${staff.lastName}?`))) {
+			return;
+		}
+		try {
+			setIsUpdating(true);
+			const response = await staffService.deleteStaff(staff.id);
+			if (response?.success !== false) {
+				toast.success(response?.message || "Staff member deleted successfully");
+				loadStaffData();
+				loadStats();
+			} else {
+				toast.error(response?.message || "Failed to delete staff member");
 			}
+		} catch (error: any) {
+			console.error("Error deleting staff:", error);
+			toast.error(error?.message || "Failed to delete staff member");
+		} finally {
+			setIsUpdating(false);
 		}
 	};
 
@@ -309,14 +316,14 @@ export default function StaffUsersPage() {
 			setIsUpdating(true);
 			const response = await staffService.updateStaff(staff.id, { role: newRole as any });
 			if (response?.success !== false) {
-				toast.success(response?.message || 'Role updated successfully');
+				toast.success(response?.message || "Role updated successfully");
 				loadStaffData();
 			} else {
-				toast.error(response?.message || 'Failed to update role');
+				toast.error(response?.message || "Failed to update role");
 			}
 		} catch (error: any) {
-			console.error('Error updating role:', error);
-			toast.error(error?.message || 'Failed to update role');
+			console.error("Error updating role:", error);
+			toast.error(error?.message || "Failed to update role");
 		} finally {
 			setIsUpdating(false);
 		}
@@ -327,15 +334,15 @@ export default function StaffUsersPage() {
 			setIsUpdating(true);
 			const response = await staffService.updateStaff(staff.id, { status: newStatus as any });
 			if (response?.success !== false) {
-				toast.success(response?.message || 'Status updated successfully');
+				toast.success(response?.message || "Status updated successfully");
 				loadStaffData();
 				loadStats();
 			} else {
-				toast.error(response?.message || 'Failed to update status');
+				toast.error(response?.message || "Failed to update status");
 			}
 		} catch (error: any) {
-			console.error('Error updating status:', error);
-			toast.error(error?.message || 'Failed to update status');
+			console.error("Error updating status:", error);
+			toast.error(error?.message || "Failed to update status");
 		} finally {
 			setIsUpdating(false);
 		}
@@ -348,14 +355,14 @@ export default function StaffUsersPage() {
 			const controlPanelValue = newControlPanel && newControlPanel !== "__none__" ? newControlPanel : undefined;
 			const response = await staffService.updateStaff(staff.id, { controlPanel: controlPanelValue });
 			if (response?.success !== false) {
-				toast.success(response?.message || 'Control panel updated successfully');
+				toast.success(response?.message || "Control panel updated successfully");
 				loadStaffData();
 			} else {
-				toast.error(response?.message || 'Failed to update control panel');
+				toast.error(response?.message || "Failed to update control panel");
 			}
 		} catch (error: any) {
-			console.error('Error updating control panel:', error);
-			toast.error(error?.message || 'Failed to update control panel');
+			console.error("Error updating control panel:", error);
+			toast.error(error?.message || "Failed to update control panel");
 		} finally {
 			setIsUpdating(false);
 		}
@@ -368,21 +375,21 @@ export default function StaffUsersPage() {
 			const departmentIdValue = newDepartmentId && newDepartmentId !== "__none__" ? parseInt(newDepartmentId) : null;
 			const response = await staffService.updateStaff(staff.id, { departmentId: departmentIdValue || undefined });
 			if (response?.success !== false) {
-				toast.success(response?.message || 'Department updated successfully');
+				toast.success(response?.message || "Department updated successfully");
 				loadStaffData();
 			} else {
-				toast.error(response?.message || 'Failed to update department');
+				toast.error(response?.message || "Failed to update department");
 			}
 		} catch (error: any) {
-			console.error('Error updating department:', error);
-			toast.error(error?.message || 'Failed to update department');
+			console.error("Error updating department:", error);
+			toast.error(error?.message || "Failed to update department");
 		} finally {
 			setIsUpdating(false);
 		}
 	};
 
 	const handleAddStaff = () => {
-		navigate('/teams/staff-users/create');
+		navigate("/teams/staff-users/create");
 	};
 
 	const handleImageClick = (staff: StaffUser) => {
@@ -521,19 +528,17 @@ export default function StaffUsersPage() {
 									</SelectTrigger>
 									<SelectContent>
 										<SelectItem value="all">All Roles</SelectItem>
-										{roles.length > 0 ? (
-											roles.map((role) => (
-												<SelectItem key={role.id} value={role.name}>
-													{role.name}
-												</SelectItem>
-											))
-										) : (
-											!isLoadingRoles && (
-												<SelectItem value="no-roles" disabled>
-													No roles available
-												</SelectItem>
-											)
-										)}
+										{roles.length > 0
+											? roles.map((role) => (
+													<SelectItem key={role.id} value={role.name}>
+														{role.name}
+													</SelectItem>
+												))
+											: !isLoadingRoles && (
+													<SelectItem value="no-roles" disabled>
+														No roles available
+													</SelectItem>
+												)}
 									</SelectContent>
 								</Select>
 								<Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -557,174 +562,180 @@ export default function StaffUsersPage() {
 									</div>
 								</div>
 							) : (
-							<Table>
-								<TableHeader>
-									<TableRow>
-										<TableHead>Staff Member</TableHead>
-										<TableHead>Contact</TableHead>
-										<TableHead>Department</TableHead>
-										<TableHead>Position</TableHead>
-										<TableHead>Role</TableHead>
-										<TableHead>Control Panel</TableHead>
-										<TableHead>Status</TableHead>
-										<TableHead>Join Date</TableHead>
-										<TableHead>Last Login</TableHead>
-										<TableHead>Actions</TableHead>
-									</TableRow>
-								</TableHeader>
-								<TableBody>
-									{filteredStaffUsers.length === 0 ? (
+								<Table>
+									<TableHeader>
 										<TableRow>
-											<TableCell colSpan={10} className="text-center py-8">
-												<div className="text-center">
-													<Icon icon="solar:user-bold-duotone" className="h-12 w-12 mx-auto mb-2 text-muted-foreground" />
-													<p className="text-muted-foreground">No staff members found</p>
-												</div>
-											</TableCell>
+											<TableHead>Staff Member</TableHead>
+											<TableHead>Contact</TableHead>
+											<TableHead>Department</TableHead>
+											<TableHead>Position</TableHead>
+											<TableHead>Role</TableHead>
+											<TableHead>Control Panel</TableHead>
+											<TableHead>Status</TableHead>
+											<TableHead>Join Date</TableHead>
+											<TableHead>Last Login</TableHead>
+											<TableHead>Actions</TableHead>
 										</TableRow>
-									) : (
-										filteredStaffUsers.map((staff) => (
-											<TableRow key={staff.id}>
-											<TableCell>
-												<div className="flex items-center space-x-3">
-													<Avatar
-														className="w-10 h-10 cursor-pointer hover:ring-2 hover:ring-primary hover:ring-offset-2 transition-all duration-200"
-														onClick={() => handleImageClick(staff)}
-													>
-														<AvatarImage src={staff.profileImage || staff.avatar} />
-														<AvatarFallback>
-															{(staff.firstName?.[0] || '')}{(staff.lastName?.[0] || '')}
-														</AvatarFallback>
-													</Avatar>
-													<div>
-														<div className="font-medium">
-															{staff.firstName} {staff.lastName}
-														</div>
-														<div className="text-sm text-muted-foreground">ID: {staff.id}</div>
+									</TableHeader>
+									<TableBody>
+										{filteredStaffUsers.length === 0 ? (
+											<TableRow>
+												<TableCell colSpan={10} className="text-center py-8">
+													<div className="text-center">
+														<Icon
+															icon="solar:user-bold-duotone"
+															className="h-12 w-12 mx-auto mb-2 text-muted-foreground"
+														/>
+														<p className="text-muted-foreground">No staff members found</p>
 													</div>
-												</div>
-											</TableCell>
-											<TableCell>
-												<div>
-													<div className="text-sm font-medium">{staff.email}</div>
-													<div className="text-sm text-muted-foreground">{staff.phone || 'No phone'}</div>
-												</div>
-											</TableCell>
-											<TableCell>
-												<Select 
-													value={staff.departmentId?.toString() || "__none__"} 
-													onValueChange={(value) => handleDepartmentChange(staff, value)}
-													disabled={isUpdating || isLoadingDepartments}
-												>
-													<SelectTrigger className="w-[180px]">
-														<SelectValue placeholder="Select department" />
-													</SelectTrigger>
-													<SelectContent>
-														<SelectItem value="__none__">None</SelectItem>
-														{departments.map((dept) => (
-															<SelectItem key={dept.id} value={dept.id.toString()}>
-																{dept.name} {dept.departmentCode ? `(${dept.departmentCode})` : ''}
-															</SelectItem>
-														))}
-													</SelectContent>
-												</Select>
-											</TableCell>
-											<TableCell>{staff.position}</TableCell>
-											<TableCell>
-												<Select 
-													value={staff.role} 
-													onValueChange={(value) => handleRoleChange(staff, value)}
-													disabled={isUpdating || isLoadingRoles}
-												>
-													<SelectTrigger className="w-[120px]">
-														<SelectValue />
-													</SelectTrigger>
-													<SelectContent>
-														{roles.length > 0 ? (
-															roles.map((role) => (
-																<SelectItem key={role.id} value={role.name}>
-																	{role.name}
-																</SelectItem>
-															))
-														) : (
-															!isLoadingRoles && (
-																<SelectItem value="no-roles" disabled>
-																	No roles available
-																</SelectItem>
-															)
-														)}
-													</SelectContent>
-												</Select>
-											</TableCell>
-											<TableCell>
-												<Select 
-													value={staff.controlPanel || "__none__"} 
-													onValueChange={(value) => handleControlPanelChange(staff, value)}
-													disabled={isUpdating}
-												>
-													<SelectTrigger className="w-[180px]">
-														<SelectValue placeholder="Select control panel" />
-													</SelectTrigger>
-													<SelectContent>
-														<SelectItem value="__none__">None</SelectItem>
-														{CONTROL_PANELS.map((panel) => (
-															<SelectItem key={panel.value} value={panel.value}>
-																{panel.label}
-															</SelectItem>
-														))}
-													</SelectContent>
-												</Select>
-											</TableCell>
-											<TableCell>
-												<Select 
-													value={staff.status} 
-													onValueChange={(value) => handleStatusChange(staff, value)}
-													disabled={isUpdating}
-												>
-													<SelectTrigger className="w-[120px]">
-														<SelectValue />
-													</SelectTrigger>
-													<SelectContent>
-														<SelectItem value="active">Active</SelectItem>
-														<SelectItem value="inactive">Inactive</SelectItem>
-														<SelectItem value="pending">Pending</SelectItem>
-													</SelectContent>
-												</Select>
-											</TableCell>
-											<TableCell>{staff.createdAt ? new Date(staff.createdAt).toLocaleDateString() : 'N/A'}</TableCell>
-											<TableCell>{staff.lastLogin ? new Date(staff.lastLogin).toLocaleDateString() : 'Never'}</TableCell>
-											<TableCell>
-												<DropdownMenu>
-													<DropdownMenuTrigger asChild>
-														<Button variant="ghost" size="sm" className="h-8 w-8 p-0" disabled={isUpdating}>
-															<Icon icon="solar:menu-dots-bold-duotone" className="h-4 w-4" />
-														</Button>
-													</DropdownMenuTrigger>
-													<DropdownMenuContent align="end" className="w-48">
-														<DropdownMenuItem onClick={() => handleViewStaff(staff)}>
-															<Icon icon="solar:eye-bold-duotone" className="mr-2 h-4 w-4" />
-															View Details
-														</DropdownMenuItem>
-														<DropdownMenuItem onClick={() => handleEditStaff(staff)}>
-															<Icon icon="solar:edit-bold-duotone" className="mr-2 h-4 w-4" />
-															Edit Staff
-														</DropdownMenuItem>
-														<DropdownMenuSeparator />
-														<DropdownMenuItem
-															onClick={() => handleDeleteStaff(staff)}
-															className="text-destructive focus:text-destructive"
+												</TableCell>
+											</TableRow>
+										) : (
+											filteredStaffUsers.map((staff) => (
+												<TableRow key={staff.id}>
+													<TableCell>
+														<div className="flex items-center space-x-3">
+															<Avatar
+																className="w-10 h-10 cursor-pointer hover:ring-2 hover:ring-primary hover:ring-offset-2 transition-all duration-200"
+																onClick={() => handleImageClick(staff)}
+															>
+																<AvatarImage src={staff.profileImage || staff.avatar} />
+																<AvatarFallback>
+																	{staff.firstName?.[0] || ""}
+																	{staff.lastName?.[0] || ""}
+																</AvatarFallback>
+															</Avatar>
+															<div>
+																<div className="font-medium">
+																	{staff.firstName} {staff.lastName}
+																</div>
+																<div className="text-sm text-muted-foreground">ID: {staff.id}</div>
+															</div>
+														</div>
+													</TableCell>
+													<TableCell>
+														<div>
+															<div className="text-sm font-medium">{staff.email}</div>
+															<div className="text-sm text-muted-foreground">{staff.phone || "No phone"}</div>
+														</div>
+													</TableCell>
+													<TableCell>
+														<Select
+															value={staff.departmentId?.toString() || "__none__"}
+															onValueChange={(value) => handleDepartmentChange(staff, value)}
+															disabled={isUpdating || isLoadingDepartments}
 														>
-															<Icon icon="solar:trash-bin-trash-bold-duotone" className="mr-2 h-4 w-4" />
-															Delete
-														</DropdownMenuItem>
-													</DropdownMenuContent>
-												</DropdownMenu>
-											</TableCell>
-										</TableRow>
-										))
-									)}
-								</TableBody>
-							</Table>
+															<SelectTrigger className="w-[180px]">
+																<SelectValue placeholder="Select department" />
+															</SelectTrigger>
+															<SelectContent>
+																<SelectItem value="__none__">None</SelectItem>
+																{departments.map((dept) => (
+																	<SelectItem key={dept.id} value={dept.id.toString()}>
+																		{dept.name} {dept.departmentCode ? `(${dept.departmentCode})` : ""}
+																	</SelectItem>
+																))}
+															</SelectContent>
+														</Select>
+													</TableCell>
+													<TableCell>{staff.position}</TableCell>
+													<TableCell>
+														<Select
+															value={staff.role}
+															onValueChange={(value) => handleRoleChange(staff, value)}
+															disabled={isUpdating || isLoadingRoles}
+														>
+															<SelectTrigger className="w-[120px]">
+																<SelectValue />
+															</SelectTrigger>
+															<SelectContent>
+																{roles.length > 0
+																	? roles.map((role) => (
+																			<SelectItem key={role.id} value={role.name}>
+																				{role.name}
+																			</SelectItem>
+																		))
+																	: !isLoadingRoles && (
+																			<SelectItem value="no-roles" disabled>
+																				No roles available
+																			</SelectItem>
+																		)}
+															</SelectContent>
+														</Select>
+													</TableCell>
+													<TableCell>
+														<Select
+															value={staff.controlPanel || "__none__"}
+															onValueChange={(value) => handleControlPanelChange(staff, value)}
+															disabled={isUpdating}
+														>
+															<SelectTrigger className="w-[180px]">
+																<SelectValue placeholder="Select control panel" />
+															</SelectTrigger>
+															<SelectContent>
+																<SelectItem value="__none__">None</SelectItem>
+																{CONTROL_PANELS.map((panel) => (
+																	<SelectItem key={panel.value} value={panel.value}>
+																		{panel.label}
+																	</SelectItem>
+																))}
+															</SelectContent>
+														</Select>
+													</TableCell>
+													<TableCell>
+														<Select
+															value={staff.status}
+															onValueChange={(value) => handleStatusChange(staff, value)}
+															disabled={isUpdating}
+														>
+															<SelectTrigger className="w-[120px]">
+																<SelectValue />
+															</SelectTrigger>
+															<SelectContent>
+																<SelectItem value="active">Active</SelectItem>
+																<SelectItem value="inactive">Inactive</SelectItem>
+																<SelectItem value="pending">Pending</SelectItem>
+															</SelectContent>
+														</Select>
+													</TableCell>
+													<TableCell>
+														{staff.createdAt ? new Date(staff.createdAt).toLocaleDateString() : "N/A"}
+													</TableCell>
+													<TableCell>
+														{staff.lastLogin ? new Date(staff.lastLogin).toLocaleDateString() : "Never"}
+													</TableCell>
+													<TableCell>
+														<DropdownMenu>
+															<DropdownMenuTrigger asChild>
+																<Button variant="ghost" size="sm" className="h-8 w-8 p-0" disabled={isUpdating}>
+																	<Icon icon="solar:menu-dots-bold-duotone" className="h-4 w-4" />
+																</Button>
+															</DropdownMenuTrigger>
+															<DropdownMenuContent align="end" className="w-48">
+																<DropdownMenuItem onClick={() => handleViewStaff(staff)}>
+																	<Icon icon="solar:eye-bold-duotone" className="mr-2 h-4 w-4" />
+																	View Details
+																</DropdownMenuItem>
+																<DropdownMenuItem onClick={() => handleEditStaff(staff)}>
+																	<Icon icon="solar:edit-bold-duotone" className="mr-2 h-4 w-4" />
+																	Edit Staff
+																</DropdownMenuItem>
+																<DropdownMenuSeparator />
+																<DropdownMenuItem
+																	onClick={() => handleDeleteStaff(staff)}
+																	className="text-destructive focus:text-destructive"
+																>
+																	<Icon icon="solar:trash-bin-trash-bold-duotone" className="mr-2 h-4 w-4" />
+																	Delete
+																</DropdownMenuItem>
+															</DropdownMenuContent>
+														</DropdownMenu>
+													</TableCell>
+												</TableRow>
+											))
+										)}
+									</TableBody>
+								</Table>
 							)}
 						</CardContent>
 					</Card>
@@ -747,28 +758,32 @@ export default function StaffUsersPage() {
 						<div className="space-y-6 py-4">
 							{/* Profile Header */}
 							<div className="flex items-start space-x-6 p-4 bg-muted/30 rounded-lg">
-							<Avatar 
-								className="w-24 h-24 cursor-pointer hover:ring-2 hover:ring-primary hover:ring-offset-2 transition-all duration-200"
-								onClick={() => handleImageClick(selectedStaff)}
-							>
-								<AvatarImage src={selectedStaff.profileImage || selectedStaff.avatar} />
-								<AvatarFallback className="text-xl">
-									{(selectedStaff.firstName?.[0] || '')}{(selectedStaff.lastName?.[0] || '')}
-								</AvatarFallback>
-							</Avatar>
+								<Avatar
+									className="w-24 h-24 cursor-pointer hover:ring-2 hover:ring-primary hover:ring-offset-2 transition-all duration-200"
+									onClick={() => handleImageClick(selectedStaff)}
+								>
+									<AvatarImage src={selectedStaff.profileImage || selectedStaff.avatar} />
+									<AvatarFallback className="text-xl">
+										{selectedStaff.firstName?.[0] || ""}
+										{selectedStaff.lastName?.[0] || ""}
+									</AvatarFallback>
+								</Avatar>
 								<div className="flex-1">
 									<h2 className="text-2xl font-bold">
 										{selectedStaff.firstName} {selectedStaff.lastName}
 									</h2>
 									<p className="text-lg text-muted-foreground mb-2">{selectedStaff.position}</p>
-							<div className="flex items-center space-x-4">
-										<Badge variant={statusColors[selectedStaff.status as keyof typeof statusColors]} className="text-sm">
+									<div className="flex items-center space-x-4">
+										<Badge
+											variant={statusColors[selectedStaff.status as keyof typeof statusColors]}
+											className="text-sm"
+										>
 											{getStatusLabel(selectedStaff.status)}
 										</Badge>
 										<Badge variant={roleColors[selectedStaff.role as keyof typeof roleColors]} className="text-sm">
 											{getRoleLabel(selectedStaff.role)}
 										</Badge>
-								</div>
+									</div>
 								</div>
 							</div>
 
@@ -783,24 +798,24 @@ export default function StaffUsersPage() {
 										</CardTitle>
 									</CardHeader>
 									<CardContent className="space-y-3">
-							<div className="grid grid-cols-2 gap-4">
-								<div>
+										<div className="grid grid-cols-2 gap-4">
+											<div>
 												<Label className="text-xs font-medium text-muted-foreground">First Name</Label>
 												<p className="text-sm font-medium">{selectedStaff.firstName}</p>
 											</div>
 											<div>
 												<Label className="text-xs font-medium text-muted-foreground">Last Name</Label>
 												<p className="text-sm font-medium">{selectedStaff.lastName}</p>
-									</div>
-								</div>
-								<div>
+											</div>
+										</div>
+										<div>
 											<Label className="text-xs font-medium text-muted-foreground">Staff ID</Label>
 											<p className="text-sm font-medium font-mono">{selectedStaff.id}</p>
 										</div>
 										<div>
 											<Label className="text-xs font-medium text-muted-foreground">Profile Image</Label>
 											<p className="text-sm text-muted-foreground">
-												{selectedStaff.profileImage ? 'Uploaded' : 'No image uploaded'}
+												{selectedStaff.profileImage ? "Uploaded" : "No image uploaded"}
 											</p>
 										</div>
 									</CardContent>
@@ -821,7 +836,7 @@ export default function StaffUsersPage() {
 										</div>
 										<div>
 											<Label className="text-xs font-medium text-muted-foreground">Phone Number</Label>
-											<p className="text-sm font-medium">{selectedStaff.phone || 'Not provided'}</p>
+											<p className="text-sm font-medium">{selectedStaff.phone || "Not provided"}</p>
 										</div>
 									</CardContent>
 								</Card>
@@ -842,37 +857,33 @@ export default function StaffUsersPage() {
 										<div>
 											<Label className="text-xs font-medium text-muted-foreground">Department</Label>
 											<p className="text-sm font-medium">
-												{selectedStaff.departmentName || selectedStaff.department || 'No department assigned'}
+												{selectedStaff.departmentName || selectedStaff.department || "No department assigned"}
 												{selectedStaff.departmentCode && (
 													<span className="text-muted-foreground ml-2">({selectedStaff.departmentCode})</span>
 												)}
 											</p>
 											{selectedStaff.departmentId && (
-												<p className="text-xs text-muted-foreground mt-1">Department ID: {selectedStaff.departmentId}</p>
+												<p className="text-xs text-muted-foreground mt-1">
+													Department ID: {selectedStaff.departmentId}
+												</p>
 											)}
 										</div>
 										<div>
 											<Label className="text-xs font-medium text-muted-foreground">Role</Label>
 											<div className="flex items-center space-x-2">
-											<Badge variant={roleColors[selectedStaff.role as keyof typeof roleColors]}>
-												{getRoleLabel(selectedStaff.role)}
-											</Badge>
+												<Badge variant={roleColors[selectedStaff.role as keyof typeof roleColors]}>
+													{getRoleLabel(selectedStaff.role)}
+												</Badge>
 												{isLoadingRoles ? (
 													<span className="text-xs text-muted-foreground">- Loading role description...</span>
 												) : (
 													(() => {
-														const roleInfo = roles.find(role => role.name === selectedStaff.role);
+														const roleInfo = roles.find((role) => role.name === selectedStaff.role);
 														if (roleInfo?.description) {
-															return (
-																<span className="text-xs text-muted-foreground">
-																	- {roleInfo.description}
-																</span>
-															);
+															return <span className="text-xs text-muted-foreground">- {roleInfo.description}</span>;
 														} else if (roles.length === 0) {
 															return (
-																<span className="text-xs text-muted-foreground">
-																	- Role description not available
-																</span>
+																<span className="text-xs text-muted-foreground">- Role description not available</span>
 															);
 														}
 														return null;
@@ -884,7 +895,8 @@ export default function StaffUsersPage() {
 											<Label className="text-xs font-medium text-muted-foreground">Control Panel</Label>
 											<p className="text-sm font-medium">
 												{selectedStaff.controlPanel ? (
-													CONTROL_PANELS.find(p => p.value === selectedStaff.controlPanel)?.label || selectedStaff.controlPanel
+													CONTROL_PANELS.find((p) => p.value === selectedStaff.controlPanel)?.label ||
+													selectedStaff.controlPanel
 												) : (
 													<span className="text-muted-foreground">None assigned</span>
 												)}
@@ -911,47 +923,55 @@ export default function StaffUsersPage() {
 										<div>
 											<Label className="text-xs font-medium text-muted-foreground">Join Date (Created At)</Label>
 											<p className="text-sm font-medium">
-												{selectedStaff.createdAt ? new Date(selectedStaff.createdAt).toLocaleDateString('en-US', {
-													year: 'numeric',
-													month: 'long',
-													day: 'numeric',
-													hour: '2-digit',
-													minute: '2-digit'
-												}) : 'Not available'}
+												{selectedStaff.createdAt
+													? new Date(selectedStaff.createdAt).toLocaleDateString("en-US", {
+															year: "numeric",
+															month: "long",
+															day: "numeric",
+															hour: "2-digit",
+															minute: "2-digit",
+														})
+													: "Not available"}
 											</p>
 										</div>
 										<div>
 											<Label className="text-xs font-medium text-muted-foreground">Last Login</Label>
 											<p className="text-sm font-medium">
-												{selectedStaff.lastLogin ? new Date(selectedStaff.lastLogin).toLocaleDateString('en-US', {
-													year: 'numeric',
-													month: 'long',
-													day: 'numeric',
-													hour: '2-digit',
-													minute: '2-digit'
-												}) : 'Never logged in'}
+												{selectedStaff.lastLogin
+													? new Date(selectedStaff.lastLogin).toLocaleDateString("en-US", {
+															year: "numeric",
+															month: "long",
+															day: "numeric",
+															hour: "2-digit",
+															minute: "2-digit",
+														})
+													: "Never logged in"}
 											</p>
 										</div>
 										<div>
 											<Label className="text-xs font-medium text-muted-foreground">Account Created</Label>
 											<p className="text-sm font-medium">
-												{selectedStaff.createdAt ? new Date(selectedStaff.createdAt).toLocaleDateString('en-US', {
-													year: 'numeric',
-													month: 'long',
-													day: 'numeric'
-												}) : 'Not available'}
+												{selectedStaff.createdAt
+													? new Date(selectedStaff.createdAt).toLocaleDateString("en-US", {
+															year: "numeric",
+															month: "long",
+															day: "numeric",
+														})
+													: "Not available"}
 											</p>
 										</div>
 										<div>
 											<Label className="text-xs font-medium text-muted-foreground">Last Updated</Label>
 											<p className="text-sm font-medium">
-												{selectedStaff.updatedAt ? new Date(selectedStaff.updatedAt).toLocaleDateString('en-US', {
-													year: 'numeric',
-													month: 'long',
-													day: 'numeric'
-												}) : 'Not available'}
-										</p>
-									</div>
+												{selectedStaff.updatedAt
+													? new Date(selectedStaff.updatedAt).toLocaleDateString("en-US", {
+															year: "numeric",
+															month: "long",
+															day: "numeric",
+														})
+													: "Not available"}
+											</p>
+										</div>
 									</CardContent>
 								</Card>
 
@@ -975,21 +995,23 @@ export default function StaffUsersPage() {
 														{selectedStaff.passwordStrength}
 													</Badge>
 												)}
-								</div>
+											</div>
 										</div>
 										<div>
 											<Label className="text-xs font-medium text-muted-foreground">Password Last Changed</Label>
 											<p className="text-sm font-medium">
-												{selectedStaff.passwordLastChanged ? new Date(selectedStaff.passwordLastChanged).toLocaleDateString('en-US', {
-													year: 'numeric',
-													month: 'long',
-													day: 'numeric'
-												}) : 'Not available'}
+												{selectedStaff.passwordLastChanged
+													? new Date(selectedStaff.passwordLastChanged).toLocaleDateString("en-US", {
+															year: "numeric",
+															month: "long",
+															day: "numeric",
+														})
+													: "Not available"}
 											</p>
 										</div>
 										<div className="pt-2">
-											<Button 
-												variant="outline" 
+											<Button
+												variant="outline"
 												size="sm"
 												onClick={() => handleResetPassword(selectedStaff)}
 												className="w-full"
@@ -1012,9 +1034,7 @@ export default function StaffUsersPage() {
 										</CardTitle>
 									</CardHeader>
 									<CardContent>
-										<p className="text-sm text-muted-foreground leading-relaxed">
-											{selectedStaff.notes}
-										</p>
+										<p className="text-sm text-muted-foreground leading-relaxed">{selectedStaff.notes}</p>
 									</CardContent>
 								</Card>
 							)}
@@ -1025,10 +1045,12 @@ export default function StaffUsersPage() {
 									<Icon icon="solar:close-bold-duotone" className="mr-2 h-4 w-4" />
 									Close
 								</Button>
-								<Button onClick={() => {
-									setIsViewDialogOpen(false);
-									handleEditStaff(selectedStaff);
-								}}>
+								<Button
+									onClick={() => {
+										setIsViewDialogOpen(false);
+										handleEditStaff(selectedStaff);
+									}}
+								>
 									<Icon icon="solar:edit-bold-duotone" className="mr-2 h-4 w-4" />
 									Edit Staff
 								</Button>
@@ -1113,7 +1135,7 @@ export default function StaffUsersPage() {
 						>
 							<Icon icon="solar:close-circle-bold-duotone" className="h-5 w-5" />
 						</Button>
-						
+
 						{/* Image Container */}
 						<div className="relative w-full h-[80vh] flex items-center justify-center bg-black">
 							{selectedImage && (
@@ -1125,7 +1147,7 @@ export default function StaffUsersPage() {
 								/>
 							)}
 						</div>
-						
+
 						{/* Image Info */}
 						<div className="p-4 bg-background border-t">
 							<div className="flex items-center justify-between">
@@ -1139,9 +1161,9 @@ export default function StaffUsersPage() {
 										size="sm"
 										onClick={() => {
 											if (selectedImage) {
-												const link = document.createElement('a');
+												const link = document.createElement("a");
 												link.href = selectedImage;
-												link.download = `${selectedStaffName.replace(/\s+/g, '_')}_profile.jpg`;
+												link.download = `${selectedStaffName.replace(/\s+/g, "_")}_profile.jpg`;
 												link.click();
 											}
 										}}
@@ -1149,11 +1171,7 @@ export default function StaffUsersPage() {
 										<Icon icon="solar:download-bold-duotone" className="mr-2 h-4 w-4" />
 										Download
 									</Button>
-									<Button
-										variant="outline"
-										size="sm"
-										onClick={() => setIsImageModalOpen(false)}
-									>
+									<Button variant="outline" size="sm" onClick={() => setIsImageModalOpen(false)}>
 										<Icon icon="solar:close-bold-duotone" className="mr-2 h-4 w-4" />
 										Close
 									</Button>
@@ -1176,7 +1194,7 @@ export default function StaffUsersPage() {
 							Reset password for {passwordResetStaff?.firstName} {passwordResetStaff?.lastName}
 						</DialogDescription>
 					</DialogHeader>
-					
+
 					<div className="space-y-4 py-4">
 						<div>
 							<Label htmlFor="newPassword">New Password</Label>
@@ -1188,11 +1206,9 @@ export default function StaffUsersPage() {
 								placeholder="Enter new password"
 								disabled={isResettingPassword}
 							/>
-							<p className="text-xs text-muted-foreground mt-1">
-								Password must be at least 8 characters long
-							</p>
+							<p className="text-xs text-muted-foreground mt-1">Password must be at least 8 characters long</p>
 						</div>
-						
+
 						<div>
 							<Label htmlFor="confirmPassword">Confirm Password</Label>
 							<Input
@@ -1205,13 +1221,9 @@ export default function StaffUsersPage() {
 							/>
 						</div>
 					</div>
-					
+
 					<div className="flex justify-end space-x-2">
-						<Button
-							variant="outline"
-							onClick={() => setIsPasswordResetOpen(false)}
-							disabled={isResettingPassword}
-						>
+						<Button variant="outline" onClick={() => setIsPasswordResetOpen(false)} disabled={isResettingPassword}>
 							Cancel
 						</Button>
 						<Button

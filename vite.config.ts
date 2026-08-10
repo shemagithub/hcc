@@ -22,9 +22,10 @@ export default defineConfig(({ mode }) => {
 
 			isProduction &&
 				visualizer({
-					open: true,
+					open: false,
 					gzipSize: true,
 					brotliSize: true,
+					filename: "stats.html",
 					template: "treemap",
 				}),
 		].filter(Boolean),
@@ -35,10 +36,20 @@ export default defineConfig(({ mode }) => {
 			port: 3001,
 			proxy: {
 				"/api": {
-					target: "http://localhost:3000",
+					target: env.VITE_API_PROXY_TARGET || "http://127.0.0.1:5001",
 					changeOrigin: true,
-					rewrite: (path) => path.replace(/^\/api/, ""),
 					secure: false,
+					timeout: 120000,
+					configure: (proxy) => {
+						proxy.on("proxyRes", (proxyRes, req, res) => {
+							const ctype = String(proxyRes.headers["content-type"] || "");
+							if (proxyRes.statusCode === 403 && ctype.includes("text/html")) {
+								console.warn(
+									`[vite proxy] ${req.method} ${req.url} → 403 HTML (likely Hostinger CDN bot-check). Prefer VITE_API_PROXY_TARGET=http://127.0.0.1:5001`,
+								);
+							}
+						});
+					},
 				},
 			},
 		},

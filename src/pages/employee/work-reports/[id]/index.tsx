@@ -5,14 +5,16 @@ import { Button } from "@/ui/button";
 import { Icon } from "@/components/icon";
 import { Text } from "@/ui/typography";
 import { Label } from "@/ui/label";
-import { useNavigate, useParams } from "react-router";
+import { useParams, useNavigate, useLocation } from "react-router";
 import { Separator } from "@/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/tabs";
 import { toast } from "sonner";
 import workReportService, { type WorkReport } from "@/api/services/workReportService";
+import { usePortalBasePath } from "@/hooks/use-portal-base-path";
 
 export default function EmployeeWorkReportDetailPage() {
 	const navigate = useNavigate();
+	const portalBase = usePortalBasePath();
 	const { id } = useParams<{ id: string }>();
 	const [report, setReport] = useState<WorkReport | null>(null);
 	const [isLoading, setIsLoading] = useState(true);
@@ -35,14 +37,14 @@ export default function EmployeeWorkReportDetailPage() {
 				console.warn("Work report not found in response:", response);
 				toast.error("Work report not found");
 				// Don't navigate away immediately, let user see the error
-				setTimeout(() => navigate("/employee/work-reports"), 2000);
+				setTimeout(() => navigate(`${portalBase}/work-reports`), 2000);
 			}
 		} catch (error: any) {
 			console.error("Error loading work report:", error);
 			console.error("Error details:", {
 				message: error.message,
 				response: error.response,
-				data: error.response?.data
+				data: error.response?.data,
 			});
 			// Check if it's a 404 error
 			if (error.response?.status === 404) {
@@ -51,7 +53,7 @@ export default function EmployeeWorkReportDetailPage() {
 				toast.error(error.message || "Failed to load work report");
 			}
 			// Don't navigate away immediately, let user see the error
-			setTimeout(() => navigate("/employee/work-reports"), 2000);
+			setTimeout(() => navigate(`${portalBase}/work-reports`), 2000);
 		} finally {
 			setIsLoading(false);
 		}
@@ -62,22 +64,22 @@ export default function EmployeeWorkReportDetailPage() {
 			approved: "Approved",
 			submitted: "Submitted",
 			reviewed: "Reviewed",
-			draft: "Draft"
+			draft: "Draft",
 		};
 		return statusMap[status] || status;
 	};
 
 	const getStatusVariant = (status: string) => {
 		switch (status) {
-			case 'approved':
-				return 'success';
-			case 'submitted':
-			case 'reviewed':
-				return 'warning';
-			case 'draft':
-				return 'secondary';
+			case "approved":
+				return "success";
+			case "submitted":
+			case "reviewed":
+				return "warning";
+			case "draft":
+				return "secondary";
 			default:
-				return 'secondary';
+				return "secondary";
 		}
 	};
 
@@ -86,7 +88,7 @@ export default function EmployeeWorkReportDetailPage() {
 			daily: "Daily",
 			weekly: "Weekly",
 			monthly: "Monthly",
-			milestone: "Milestone"
+			milestone: "Milestone",
 		};
 		return typeMap[type] || type;
 	};
@@ -99,7 +101,7 @@ export default function EmployeeWorkReportDetailPage() {
 						<h1 className="text-3xl font-bold">Work Report Details</h1>
 						<Text className="text-gray-600 mt-1">Loading work report information...</Text>
 					</div>
-					<Button variant="outline" onClick={() => navigate("/employee/work-reports")}>
+					<Button variant="outline" onClick={() => navigate(`${portalBase}/work-reports`)}>
 						<Icon icon="solar:arrow-left-bold-duotone" size={16} className="mr-2" />
 						Back to Reports
 					</Button>
@@ -124,7 +126,7 @@ export default function EmployeeWorkReportDetailPage() {
 						<h1 className="text-3xl font-bold">Work Report Details</h1>
 						<Text className="text-gray-600 mt-1">Work report not found</Text>
 					</div>
-					<Button variant="outline" onClick={() => navigate("/employee/work-reports")}>
+					<Button variant="outline" onClick={() => navigate(`${portalBase}/work-reports`)}>
 						<Icon icon="solar:arrow-left-bold-duotone" size={16} className="mr-2" />
 						Back to Reports
 					</Button>
@@ -141,7 +143,7 @@ export default function EmployeeWorkReportDetailPage() {
 					<h1 className="text-3xl font-bold">Work Report: {report.reportId || report.id}</h1>
 					<Text className="text-gray-600 mt-1">Report ID: {report.reportId || report.id}</Text>
 				</div>
-				<Button variant="outline" onClick={() => navigate("/employee/work-reports")}>
+				<Button variant="outline" onClick={() => navigate(`${portalBase}/work-reports`)}>
 					<Icon icon="solar:arrow-left-bold-duotone" size={16} className="mr-2" />
 					Back to Reports
 				</Button>
@@ -288,7 +290,9 @@ export default function EmployeeWorkReportDetailPage() {
 													<Icon icon="solar:check-circle-bold-duotone" className="h-4 w-4 text-green-600" />
 												</div>
 												<Text className="flex-1">{taskId}</Text>
-												<Badge variant="success" className="text-xs">Completed</Badge>
+												<Badge variant="success" className="text-xs">
+													Completed
+												</Badge>
 											</div>
 										))}
 									</div>
@@ -305,20 +309,22 @@ export default function EmployeeWorkReportDetailPage() {
 													<Icon icon="solar:clock-circle-bold-duotone" className="h-4 w-4 text-blue-600" />
 												</div>
 												<Text className="flex-1">{taskId}</Text>
-												<Badge variant="default" className="text-xs">In Progress</Badge>
+												<Badge variant="default" className="text-xs">
+													In Progress
+												</Badge>
 											</div>
 										))}
 									</div>
 								</div>
 							)}
 
-							{(!report.tasksCompleted || report.tasksCompleted.length === 0) && 
-							 (!report.tasksInProgress || report.tasksInProgress.length === 0) && (
-								<div className="text-center py-8 text-muted-foreground">
-									<Icon icon="solar:list-check-bold-duotone" size={48} className="mx-auto mb-2 opacity-50" />
-									<Text>No tasks recorded</Text>
-								</div>
-							)}
+							{(!report.tasksCompleted || report.tasksCompleted.length === 0) &&
+								(!report.tasksInProgress || report.tasksInProgress.length === 0) && (
+									<div className="text-center py-8 text-muted-foreground">
+										<Icon icon="solar:list-check-bold-duotone" size={48} className="mx-auto mb-2 opacity-50" />
+										<Text>No tasks recorded</Text>
+									</div>
+								)}
 						</CardContent>
 					</Card>
 				</TabsContent>
@@ -339,12 +345,14 @@ export default function EmployeeWorkReportDetailPage() {
 									<div className="flex-1">
 										<Text className="font-medium">Submission Date</Text>
 										<Text className="text-sm text-muted-foreground">
-											{report.date ? new Date(report.date).toLocaleDateString('en-US', {
-												weekday: 'long',
-												year: 'numeric',
-												month: 'long',
-												day: 'numeric'
-											}) : "Not set"}
+											{report.date
+												? new Date(report.date).toLocaleDateString("en-US", {
+														weekday: "long",
+														year: "numeric",
+														month: "long",
+														day: "numeric",
+													})
+												: "Not set"}
 										</Text>
 									</div>
 								</div>
@@ -357,11 +365,11 @@ export default function EmployeeWorkReportDetailPage() {
 										<div className="flex-1">
 											<Text className="font-medium">Review Date</Text>
 											<Text className="text-sm text-muted-foreground">
-												{new Date(report.reviewDate).toLocaleDateString('en-US', {
-													weekday: 'long',
-													year: 'numeric',
-													month: 'long',
-													day: 'numeric'
+												{new Date(report.reviewDate).toLocaleDateString("en-US", {
+													weekday: "long",
+													year: "numeric",
+													month: "long",
+													day: "numeric",
 												})}
 											</Text>
 										</div>
@@ -375,9 +383,7 @@ export default function EmployeeWorkReportDetailPage() {
 									<div className="flex-1">
 										<Text className="font-medium">Status</Text>
 										<div className="mt-1">
-											<Badge variant={getStatusVariant(report.status)}>
-												{getStatusLabel(report.status)}
-											</Badge>
+											<Badge variant={getStatusVariant(report.status)}>{getStatusLabel(report.status)}</Badge>
 										</div>
 									</div>
 								</div>

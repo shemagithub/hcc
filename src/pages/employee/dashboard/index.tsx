@@ -8,37 +8,43 @@ import { useNavigate } from "react-router";
 import { useState, useEffect } from "react";
 import { Progress } from "@/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ui/table";
-import projectService, { type Project } from "@/api/services/projectService";
-import staffService from "@/api/services/staffService";
+import projectTeamService, { type ProjectTeamWorkspace } from "@/api/services/projectTeamService";
 import { toast } from "sonner";
-import {
-	CostDonutChart,
-	HorizontalBarChart,
-	GaugeChart,
-	ProgressBarsChart,
-} from "@/components/dashboard-charts";
+import { useDashboardRefresh } from "@/hooks/use-dashboard-refresh";
+import { usePortalBasePath, portalPath } from "@/hooks/use-portal-base-path";
+import { CostDonutChart, HorizontalBarChart, GaugeChart, ProgressBarsChart } from "@/components/dashboard-charts";
 import EmployeeTeamSkillsBridge from "@/components/employee-team-skills-bridge";
 
 export default function EmployeeDashboard() {
 	const staff = useStaffInfo();
 	const navigate = useNavigate();
-	const [projects, setProjects] = useState<Project[]>([]);
-	const [tasks, setTasks] = useState<any[]>([]);
+	const portalBase = usePortalBasePath();
+	const [workspace, setWorkspace] = useState<ProjectTeamWorkspace | null>(null);
 	const [staffInfo, setStaffInfo] = useState<any>(staff);
 
-	useEffect(() => {
-		loadDashboardData();
-	}, []);
+	const loadDashboardData = async () => {
+		try {
+			const response = await projectTeamService.getWorkspace();
+			if (response.success && response.data) {
+				setWorkspace(response.data);
+			}
+		} catch (error: any) {
+			console.error("Error loading dashboard data:", error);
+			toast.error("Failed to load dashboard data");
+		}
+	};
+
+	useDashboardRefresh(loadDashboardData);
 
 	useEffect(() => {
 		if (!staff || Object.keys(staff).length === 0) {
-			const storedStaffInfo = localStorage.getItem('staffInfo');
+			const storedStaffInfo = localStorage.getItem("staffInfo");
 			if (storedStaffInfo) {
 				try {
 					const parsed = JSON.parse(storedStaffInfo);
 					setStaffInfo(parsed);
 				} catch (e) {
-					console.error('Error parsing staff info:', e);
+					console.error("Error parsing staff info:", e);
 				}
 			}
 		} else {
@@ -46,40 +52,26 @@ export default function EmployeeDashboard() {
 		}
 	}, [staff]);
 
-	const loadDashboardData = async () => {
-		try {
-			const params: any = { limit: 100 };
-			const response = await projectService.getProjects(params);
-			if (response.success && response.data) {
-				const projectsData = Array.isArray(response.data) ? response.data : [];
-				setProjects(projectsData);
-			}
+	const projects = workspace?.projects || [];
+	const tasks = workspace?.tasks || [];
+	const stats = workspace?.stats;
 
-			// Mock tasks data - replace with actual API call
-			setTasks([
-				{ id: 1, name: "Design Review", project: "WASAC Project", priority: "High", dueDate: "2024-01-20", status: "in_progress" },
-				{ id: 2, name: "Site Inspection", project: "RWB Infrastructure", priority: "Medium", dueDate: "2024-01-22", status: "pending" },
-			]);
-		} catch (error: any) {
-			console.error("Error loading dashboard data:", error);
-			toast.error("Failed to load dashboard data");
-		}
-	};
-
-	const totalProjects = projects.length;
-	const activeProjects = projects.filter(p => p.status === 'ongoing' || p.status === 'planning').length;
-	const totalTasks = tasks.length;
-	const completedTasks = tasks.filter(t => t.status === 'completed').length;
-	const overdueTasks = tasks.filter(t => new Date(t.dueDate) < new Date() && t.status !== 'completed').length;
-	const tasksDueToday = tasks.filter(t => {
-		const today = new Date().toISOString().split('T')[0];
-		return t.dueDate === today && t.status !== 'completed';
+	const totalProjects = stats?.totalProjects || projects.length;
+	const activeProjects =
+		stats?.activeProjects || projects.filter((p) => p.status === "ongoing" || p.status === "planning").length;
+	const totalTasks = stats?.totalTasks || tasks.length;
+	const completedTasks = tasks.filter((t) => t.status === "completed").length;
+	const overdueTasks =
+		stats?.overdueTasks ||
+		tasks.filter((t) => t.dueDate && new Date(t.dueDate) < new Date() && t.status !== "completed").length;
+	const tasksDueToday = tasks.filter((t) => {
+		const today = new Date().toISOString().split("T")[0];
+		return t.dueDate === today && t.status !== "completed";
 	}).length;
 
 	const taskCompletionRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
-	const averageProjectProgress = projects.length > 0 
-		? Math.round(projects.reduce((sum, p) => sum + (p.progress || 0), 0) / projects.length)
-		: 0;
+	const averageProjectProgress =
+		projects.length > 0 ? Math.round(projects.reduce((sum, p) => sum + (p.progress || 0), 0) / projects.length) : 0;
 
 	return (
 		<div className="space-y-6">
@@ -87,7 +79,7 @@ export default function EmployeeDashboard() {
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Employee Dashboard</h1>
 					<Text className="text-gray-600 mt-1">
-						Welcome back, {staffInfo?.firstName || 'Employee'} {staffInfo?.lastName || ''} • Your work overview
+						Welcome back, {staffInfo?.firstName || "Employee"} {staffInfo?.lastName || ""} • Your work overview
 					</Text>
 				</div>
 				<div className="flex items-center gap-3">
@@ -182,8 +174,12 @@ export default function EmployeeDashboard() {
 							total={totalTasks || 1}
 							data={[
 								{ label: "Completed", value: completedTasks, color: "#10b981" },
-								{ label: "In Progress", value: tasks.filter(t => t.status === 'in_progress').length, color: "#3b82f6" },
-								{ label: "Pending", value: tasks.filter(t => t.status === 'pending').length, color: "#f59e0b" },
+								{
+									label: "In Progress",
+									value: tasks.filter((t) => t.status === "in_progress").length,
+									color: "#3b82f6",
+								},
+								{ label: "Pending", value: tasks.filter((t) => t.status === "pending").length, color: "#f59e0b" },
 								{ label: "Overdue", value: overdueTasks, color: "#ef4444" },
 							]}
 						/>
@@ -197,11 +193,11 @@ export default function EmployeeDashboard() {
 					<CardContent>
 						<ProgressBarsChart
 							title="My Projects Progress"
-							sections={projects.slice(0, 5).map(p => ({
-								label: p.name || 'Unnamed Project',
+							sections={projects.slice(0, 5).map((p) => ({
+								label: p.name || "Unnamed Project",
 								current: p.progress || 0,
 								target: 100,
-								unit: '%',
+								unit: "%",
 								showTarget: true,
 							}))}
 						/>
@@ -237,25 +233,25 @@ export default function EmployeeDashboard() {
 									</TableRow>
 								</TableHeader>
 								<TableBody>
-									{tasks.filter(t => {
-										const today = new Date().toISOString().split('T')[0];
-										return t.dueDate === today && t.status !== 'completed';
-									}).map((task) => (
-										<TableRow key={task.id}>
-											<TableCell className="font-medium">{task.name}</TableCell>
-											<TableCell>{task.project}</TableCell>
-											<TableCell>
-												<Badge variant={task.priority === 'High' ? 'destructive' : 'secondary'}>
-													{task.priority}
-												</Badge>
-											</TableCell>
-											<TableCell>
-												<Badge variant={task.status === 'in_progress' ? 'default' : 'secondary'}>
-													{task.status}
-												</Badge>
-											</TableCell>
-										</TableRow>
-									))}
+									{tasks
+										.filter((t) => {
+											const today = new Date().toISOString().split("T")[0];
+											return t.dueDate === today && t.status !== "completed";
+										})
+										.map((task) => (
+											<TableRow key={task.id}>
+												<TableCell className="font-medium">{task.title || task.name}</TableCell>
+												<TableCell>{task.projectName || task.project}</TableCell>
+												<TableCell>
+													<Badge variant={task.priority === "High" ? "destructive" : "secondary"}>
+														{task.priority}
+													</Badge>
+												</TableCell>
+												<TableCell>
+													<Badge variant={task.status === "in_progress" ? "default" : "secondary"}>{task.status}</Badge>
+												</TableCell>
+											</TableRow>
+										))}
 								</TableBody>
 							</Table>
 						)}
@@ -288,31 +284,34 @@ export default function EmployeeDashboard() {
 									</TableRow>
 								</TableHeader>
 								<TableBody>
-									{projects.filter(p => p.status === 'ongoing' || p.status === 'planning').slice(0, 5).map((project) => (
-										<TableRow key={project.id}>
-											<TableCell className="font-medium">{project.name || 'Unnamed Project'}</TableCell>
-											<TableCell>
-												<Badge variant={project.status === 'ongoing' ? 'default' : 'secondary'}>
-													{project.status}
-												</Badge>
-											</TableCell>
-											<TableCell>
-												<div className="flex items-center gap-2">
-													<Progress value={project.progress || 0} className="w-24" />
-													<span className="text-sm text-muted-foreground">{project.progress || 0}%</span>
-												</div>
-											</TableCell>
-											<TableCell>
-												<Button
-													variant="ghost"
-													size="sm"
-													onClick={() => navigate(`/employee/projects/${project.id}`)}
-												>
-													View
-												</Button>
-											</TableCell>
-										</TableRow>
-									))}
+									{projects
+										.filter((p) => p.status === "ongoing" || p.status === "planning")
+										.slice(0, 5)
+										.map((project) => (
+											<TableRow key={project.id}>
+												<TableCell className="font-medium">{project.name || "Unnamed Project"}</TableCell>
+												<TableCell>
+													<Badge variant={project.status === "ongoing" ? "default" : "secondary"}>
+														{project.status}
+													</Badge>
+												</TableCell>
+												<TableCell>
+													<div className="flex items-center gap-2">
+														<Progress value={project.progress || 0} className="w-24" />
+														<span className="text-sm text-muted-foreground">{project.progress || 0}%</span>
+													</div>
+												</TableCell>
+												<TableCell>
+													<Button
+														variant="ghost"
+														size="sm"
+														onClick={() => navigate(`/employee/projects/${project.id}`)}
+													>
+														View
+													</Button>
+												</TableCell>
+											</TableRow>
+										))}
 								</TableBody>
 							</Table>
 						)}
@@ -324,7 +323,7 @@ export default function EmployeeDashboard() {
 			<EmployeeTeamSkillsBridge showFullCard={true} />
 
 			{/* Quick Actions */}
-			<div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+			<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
 				<Card className="hover:bg-gray-50 cursor-pointer" onClick={() => navigate("/employee/work-reports/create")}>
 					<CardContent className="pt-4">
 						<div className="flex items-center gap-3">
@@ -354,6 +353,20 @@ export default function EmployeeDashboard() {
 							<div>
 								<Text className="font-medium">Upload Deliverable</Text>
 								<Text className="text-sm text-muted-foreground">Submit work output</Text>
+							</div>
+						</div>
+					</CardContent>
+				</Card>
+				<Card
+					className="hover:bg-gray-50 cursor-pointer"
+					onClick={() => navigate(portalPath(portalBase, "/leave/request"))}
+				>
+					<CardContent className="pt-4">
+						<div className="flex items-center gap-3">
+							<Icon icon="solar:calendar-bold-duotone" size={32} className="text-teal-600" />
+							<div>
+								<Text className="font-medium">Request Leave</Text>
+								<Text className="text-sm text-muted-foreground">Submit time off</Text>
 							</div>
 						</div>
 					</CardContent>

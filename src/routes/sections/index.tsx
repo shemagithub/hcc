@@ -9,6 +9,9 @@ import { departmentDirectorRoutes } from "./department-director";
 import { projectManagerRoutes } from "./project-manager";
 import { teamSkillsRoutes } from "./team-skills";
 import { employeeRoutes } from "./employee";
+import { projectTeamRoutes } from "./project-team";
+import { contributorRoutes } from "./contributor";
+import { viewerRoutes } from "./viewer";
 import { driverRoutes } from "./driver";
 import { mainRoutes } from "./main";
 
@@ -33,6 +36,12 @@ export const routesSection: RouteObject[] = [
 	...teamSkillsRoutes,
 	// Employee
 	...employeeRoutes,
+	// Project Team
+	...projectTeamRoutes,
+	// Contributor
+	...contributorRoutes,
+	// Viewer
+	...viewerRoutes,
 	// Driver
 	...driverRoutes,
 	// Main

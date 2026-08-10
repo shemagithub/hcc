@@ -5,6 +5,7 @@ import { cn } from "@/utils";
 import { NavItemRenderer } from "../components";
 import { navItemClasses, navItemStyles } from "../styles";
 import type { NavItemProps } from "../types";
+import { translateNavLabel } from "../translate-nav-label";
 
 export const NavRootItem = (item: NavItemProps) => {
 	const { t } = useLocale();
@@ -17,7 +18,7 @@ export const NavRootItem = (item: NavItemProps) => {
 						<TooltipTrigger>
 							<Icon icon="solar:info-circle-linear" size={16} className="absolute left-1 top-2" />
 						</TooltipTrigger>
-						<TooltipContent side="right">{t(item.caption)}</TooltipContent>
+						<TooltipContent side="right">{translateNavLabel(t, item.caption)}</TooltipContent>
 					</Tooltip>
 				</TooltipProvider>
 			)}
@@ -34,7 +35,7 @@ export const NavRootItem = (item: NavItemProps) => {
 
 			{/* Title */}
 			<span style={navItemStyles.title} className="text-center! text-xs! mt-1">
-				{t(item.title)}
+				{translateNavLabel(t, item.title)}
 			</span>
 		</>
 	);

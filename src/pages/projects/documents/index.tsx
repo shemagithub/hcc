@@ -10,21 +10,24 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Label } from "@/ui/label";
 import { Textarea } from "@/ui/textarea";
 import { useState, useEffect, useRef } from "react";
+import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import documentService, { type Document, type CreateDocumentRequest } from "@/api/services/documentService";
 import projectService, { type Project } from "@/api/services/projectService";
 import { useStaffInfo } from "@/store/staffStore";
-import { useNavigate } from "react-router";
+import { useConfirm } from "@/components/confirm-dialog";
 
 const fileTypes = ["all", "pdf", "word", "excel", "image", "archive", "other"];
 const permissionLevels = ["all", "view_only", "view_edit", "full_access"];
 
 export default function Documents() {
 	const navigate = useNavigate();
+	const [searchParams] = useSearchParams();
+	const { confirm } = useConfirm();
 	const staffInfo = useStaffInfo();
 	const fileInputRef = useRef<HTMLInputElement | null>(null);
 	const [searchTerm, setSearchTerm] = useState("");
-	const [projectFilter, setProjectFilter] = useState<string>("all");
+	const [projectFilter, setProjectFilter] = useState<string>(searchParams.get("projectId") || "all");
 	const [typeFilter, setTypeFilter] = useState("all");
 	const [permissionFilter, setPermissionFilter] = useState("all");
 	const [viewMode, setViewMode] = useState("grid");
@@ -55,9 +58,9 @@ export default function Documents() {
 		try {
 			setIsLoadingDocuments(true);
 			const projectId = projectFilter !== "all" ? parseInt(projectFilter) : undefined;
-			const response = await documentService.getDocuments({ 
+			const response = await documentService.getDocuments({
 				projectId,
-				limit: 100 
+				limit: 100,
 			});
 			if (response.success && response.data) {
 				setDocuments(response.data);
@@ -66,8 +69,8 @@ export default function Documents() {
 				}
 			}
 		} catch (error: any) {
-			console.error('Error loading documents:', error);
-			toast.error(error.message || 'Failed to load documents');
+			console.error("Error loading documents:", error);
+			toast.error(error.message || "Failed to load documents");
 		} finally {
 			setIsLoadingDocuments(false);
 		}
@@ -82,8 +85,8 @@ export default function Documents() {
 				setProjects(response.data);
 			}
 		} catch (error: any) {
-			console.error('Error loading projects:', error);
-			toast.error(error.message || 'Failed to load projects');
+			console.error("Error loading projects:", error);
+			toast.error(error.message || "Failed to load projects");
 		} finally {
 			setIsLoadingProjects(false);
 		}
@@ -101,12 +104,16 @@ export default function Documents() {
 			doc.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
 			doc.uploadedByName?.toLowerCase().includes(searchTerm.toLowerCase());
 
-		const matchesType = typeFilter === "all" || 
+		const matchesType =
+			typeFilter === "all" ||
 			(typeFilter === "pdf" && doc.fileType?.toLowerCase().includes("pdf")) ||
-			(typeFilter === "word" && (doc.fileType?.toLowerCase().includes("word") || doc.fileType?.toLowerCase().includes("document"))) ||
-			(typeFilter === "excel" && (doc.fileType?.toLowerCase().includes("excel") || doc.fileType?.toLowerCase().includes("spreadsheet"))) ||
+			(typeFilter === "word" &&
+				(doc.fileType?.toLowerCase().includes("word") || doc.fileType?.toLowerCase().includes("document"))) ||
+			(typeFilter === "excel" &&
+				(doc.fileType?.toLowerCase().includes("excel") || doc.fileType?.toLowerCase().includes("spreadsheet"))) ||
 			(typeFilter === "image" && doc.fileType?.toLowerCase().startsWith("image/")) ||
-			(typeFilter === "archive" && (doc.fileType?.toLowerCase().includes("zip") || doc.fileType?.toLowerCase().includes("rar")));
+			(typeFilter === "archive" &&
+				(doc.fileType?.toLowerCase().includes("zip") || doc.fileType?.toLowerCase().includes("rar")));
 
 		const matchesPermission = permissionFilter === "all" || doc.permissions === permissionFilter;
 
@@ -121,7 +128,7 @@ export default function Documents() {
 		if (lowerType.includes("excel") || lowerType.includes("spreadsheet")) return "solar:chart-square-bold-duotone";
 		if (lowerType.startsWith("image/")) return "solar:gallery-bold-duotone";
 		if (lowerType.includes("zip") || lowerType.includes("rar")) return "solar:archive-bold-duotone";
-				return "solar:file-bold-duotone";
+		return "solar:file-bold-duotone";
 	};
 
 	const getFileTypeColor = (type: string | null | undefined) => {
@@ -132,7 +139,7 @@ export default function Documents() {
 		if (lowerType.includes("excel") || lowerType.includes("spreadsheet")) return "text-green-500";
 		if (lowerType.startsWith("image/")) return "text-purple-500";
 		if (lowerType.includes("zip") || lowerType.includes("rar")) return "text-orange-500";
-				return "text-gray-500";
+		return "text-gray-500";
 	};
 
 	const getFileTypeLabel = (type: string | null | undefined) => {
@@ -199,7 +206,7 @@ export default function Documents() {
 
 	const handleFileSelect = async (file: File) => {
 		const maxSize = 10 * 1024 * 1024; // 10MB
-		
+
 		if (file.size > maxSize) {
 			toast.error(`File "${file.name}" exceeds 10MB limit`);
 			return;
@@ -209,7 +216,7 @@ export default function Documents() {
 			const base64 = await convertFileToBase64(file);
 			const fileType = file.type || "";
 			const fileSize = formatFileSize(file.size);
-			
+
 			setUploadForm({
 				...uploadForm,
 				name: file.name,
@@ -228,7 +235,7 @@ export default function Documents() {
 		if (e.target.files && e.target.files[0]) {
 			handleFileSelect(e.target.files[0]);
 		}
-		e.target.value = '';
+		e.target.value = "";
 	};
 
 	const handleDragEnter = (e: React.DragEvent) => {
@@ -259,11 +266,11 @@ export default function Documents() {
 	};
 
 	const formatFileSize = (bytes: number): string => {
-		if (bytes === 0) return '0 Bytes';
+		if (bytes === 0) return "0 Bytes";
 		const k = 1024;
-		const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+		const sizes = ["Bytes", "KB", "MB", "GB"];
 		const i = Math.floor(Math.log(bytes) / Math.log(k));
-		return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+		return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + " " + sizes[i];
 	};
 
 	const handleUploadDocument = async () => {
@@ -288,7 +295,8 @@ export default function Documents() {
 					fileData: "",
 					permissions: "view_only",
 					status: "active",
-					uploadedByName: staffInfo.firstName && staffInfo.lastName ? `${staffInfo.firstName} ${staffInfo.lastName}` : "",
+					uploadedByName:
+						staffInfo.firstName && staffInfo.lastName ? `${staffInfo.firstName} ${staffInfo.lastName}` : "",
 					file: null,
 				});
 				loadDocuments();
@@ -304,7 +312,7 @@ export default function Documents() {
 	};
 
 	const handleDeleteDocument = async (docId: string | number) => {
-		if (!confirm("Are you sure you want to delete this document?")) return;
+		if (!(await confirm("Are you sure you want to delete this document?"))) return;
 
 		try {
 			const response = await documentService.deleteDocument(docId);
@@ -368,7 +376,9 @@ export default function Documents() {
 						<div className="flex items-center gap-2">
 							<Icon icon="solar:file-text-bold-duotone" size={24} className="text-red-500" />
 							<div>
-								<Text className="text-2xl font-bold">{stats.pdfCount || documents.filter((d) => d.fileType?.toLowerCase().includes("pdf")).length}</Text>
+								<Text className="text-2xl font-bold">
+									{stats.pdfCount || documents.filter((d) => d.fileType?.toLowerCase().includes("pdf")).length}
+								</Text>
 								<Text variant="body2" className="text-muted-foreground">
 									PDF Files
 								</Text>
@@ -426,11 +436,16 @@ export default function Documents() {
 							</SelectTrigger>
 							<SelectContent>
 								<SelectItem value="all">All Projects</SelectItem>
-								{projects.map((project) => (
-									<SelectItem key={project.id || project.dbId} value={project.dbId?.toString() || project.id}>
-										{project.name}
-									</SelectItem>
-								))}
+								{projects
+									.filter((project) => project.dbId || project.id)
+									.map((project) => {
+										const projectId = String(project.dbId || project.id);
+										return (
+											<SelectItem key={projectId} value={projectId}>
+												{project.name}
+											</SelectItem>
+										);
+									})}
 							</SelectContent>
 						</Select>
 						<Select value={typeFilter} onValueChange={setTypeFilter}>
@@ -487,26 +502,26 @@ export default function Documents() {
 					) : (
 						filteredDocuments.map((doc) => (
 							<Card key={doc.id || doc.dbId} className="hover:shadow-md transition-shadow">
-							<CardContent className="p-4">
-								<div className="flex items-start gap-3 mb-3">
+								<CardContent className="p-4">
+									<div className="flex items-start gap-3 mb-3">
 										<Icon icon={getFileTypeIcon(doc.fileType)} size={32} className={getFileTypeColor(doc.fileType)} />
-									<div className="flex-1 min-w-0">
-										<Text className="font-semibold truncate" title={doc.name}>
-											{doc.name}
-										</Text>
-										<Text variant="body2" className="text-muted-foreground">
+										<div className="flex-1 min-w-0">
+											<Text className="font-semibold truncate" title={doc.name}>
+												{doc.name}
+											</Text>
+											<Text variant="body2" className="text-muted-foreground">
 												{doc.projectName || "No Project"}
-										</Text>
+											</Text>
+										</div>
 									</div>
-								</div>
 
-								<div className="space-y-2 mb-4">
+									<div className="space-y-2 mb-4">
 										{doc.description && (
 											<Text variant="body2" className="text-muted-foreground line-clamp-2">
-										{doc.description}
-									</Text>
+												{doc.description}
+											</Text>
 										)}
-									<div className="flex items-center justify-between text-sm">
+										<div className="flex items-center justify-between text-sm">
 											<Text className="text-muted-foreground">{doc.fileSize || "Unknown size"}</Text>
 											<Badge className={getStatusColor(doc.status)}>{getStatusLabel(doc.status)}</Badge>
 										</div>
@@ -514,45 +529,40 @@ export default function Documents() {
 										<div className="text-sm text-muted-foreground">
 											{doc.uploadDate ? new Date(doc.uploadDate).toLocaleDateString() : "N/A"}
 										</div>
-								</div>
+									</div>
 
-								<div className="flex items-center justify-between">
-									<div className="flex gap-1">
-											<Button 
-												variant="ghost" 
-												size="sm" 
-												title="Preview"
-												onClick={() => handleViewDocument(doc)}
-											>
-											<Icon icon="solar:eye-bold-duotone" size={16} />
-										</Button>
+									<div className="flex items-center justify-between">
+										<div className="flex gap-1">
+											<Button variant="ghost" size="sm" title="Preview" onClick={() => handleViewDocument(doc)}>
+												<Icon icon="solar:eye-bold-duotone" size={16} />
+											</Button>
 											{doc.fileData && (
-												<Button 
-													variant="ghost" 
-													size="sm" 
+												<Button
+													variant="ghost"
+													size="sm"
 													title="Download"
 													onClick={() => {
-														const link = document.createElement('a');
+														const link = document.createElement("a");
 														link.href = doc.fileData!;
 														link.download = doc.name;
 														link.click();
 													}}
 												>
-											<Icon icon="solar:download-bold-duotone" size={16} />
-										</Button>
+													<Icon icon="solar:download-bold-duotone" size={16} />
+												</Button>
 											)}
 										</div>
-										<Button 
-											variant="ghost" 
-											size="sm" 
+										<Button
+											variant="ghost"
+											size="sm"
 											title="Delete"
 											onClick={() => handleDeleteDocument(doc.id || doc.dbId!)}
 										>
 											<Icon icon="solar:trash-bin-trash-bold-duotone" size={16} />
-									</Button>
-								</div>
-							</CardContent>
-						</Card>
+										</Button>
+									</div>
+								</CardContent>
+							</Card>
 						))
 					)}
 				</div>
@@ -573,22 +583,22 @@ export default function Documents() {
 								<Icon icon="solar:loading-bold-duotone" className="h-8 w-8 animate-spin" />
 							</div>
 						) : (
-						<div className="overflow-x-auto">
-							<Table>
-								<TableHeader>
-									<TableRow>
-										<TableHead>Name</TableHead>
-										<TableHead>Project</TableHead>
-										<TableHead>Type</TableHead>
-										<TableHead>Size</TableHead>
-										<TableHead>Uploaded By</TableHead>
-										<TableHead>Upload Date</TableHead>
-										<TableHead>Permissions</TableHead>
-										<TableHead>Status</TableHead>
-										<TableHead>Actions</TableHead>
-									</TableRow>
-								</TableHeader>
-								<TableBody>
+							<div className="overflow-x-auto">
+								<Table>
+									<TableHeader>
+										<TableRow>
+											<TableHead>Name</TableHead>
+											<TableHead>Project</TableHead>
+											<TableHead>Type</TableHead>
+											<TableHead>Size</TableHead>
+											<TableHead>Uploaded By</TableHead>
+											<TableHead>Upload Date</TableHead>
+											<TableHead>Permissions</TableHead>
+											<TableHead>Status</TableHead>
+											<TableHead>Actions</TableHead>
+										</TableRow>
+									</TableHeader>
+									<TableBody>
 										{filteredDocuments.length === 0 ? (
 											<TableRow>
 												<TableCell colSpan={9} className="text-center py-8">
@@ -598,81 +608,80 @@ export default function Documents() {
 										) : (
 											filteredDocuments.map((doc) => (
 												<TableRow key={doc.id || doc.dbId}>
-											<TableCell>
-												<div className="flex items-center gap-3">
-															<Icon icon={getFileTypeIcon(doc.fileType)} size={20} className={getFileTypeColor(doc.fileType)} />
-													<div>
-														<Text className="font-medium">{doc.name}</Text>
+													<TableCell>
+														<div className="flex items-center gap-3">
+															<Icon
+																icon={getFileTypeIcon(doc.fileType)}
+																size={20}
+																className={getFileTypeColor(doc.fileType)}
+															/>
+															<div>
+																<Text className="font-medium">{doc.name}</Text>
 																{doc.description && (
-														<Text variant="body2" className="text-muted-foreground">
-															{doc.description}
-														</Text>
+																	<Text variant="body2" className="text-muted-foreground">
+																		{doc.description}
+																	</Text>
 																)}
-													</div>
-												</div>
-											</TableCell>
-											<TableCell>
+															</div>
+														</div>
+													</TableCell>
+													<TableCell>
 														<Text>{doc.projectName || "No Project"}</Text>
-											</TableCell>
-											<TableCell>
+													</TableCell>
+													<TableCell>
 														<Badge variant="outline">{getFileTypeLabel(doc.fileType)}</Badge>
-											</TableCell>
-											<TableCell>
+													</TableCell>
+													<TableCell>
 														<Text>{doc.fileSize || "Unknown"}</Text>
-											</TableCell>
-											<TableCell>
+													</TableCell>
+													<TableCell>
 														<Text>{doc.uploadedByName || "Unknown"}</Text>
-											</TableCell>
-											<TableCell>
+													</TableCell>
+													<TableCell>
 														<Text>{doc.uploadDate ? new Date(doc.uploadDate).toLocaleDateString() : "N/A"}</Text>
-											</TableCell>
-											<TableCell>
+													</TableCell>
+													<TableCell>
 														<Badge variant="outline">{getPermissionLabel(doc.permissions)}</Badge>
-											</TableCell>
-											<TableCell>
+													</TableCell>
+													<TableCell>
 														<Badge className={getStatusColor(doc.status)}>{getStatusLabel(doc.status)}</Badge>
-											</TableCell>
-											<TableCell>
-												<div className="flex items-center gap-2">
-															<Button 
-																variant="ghost" 
-																size="sm" 
-																title="Preview"
-																onClick={() => handleViewDocument(doc)}
-															>
-														<Icon icon="solar:eye-bold-duotone" size={16} />
-													</Button>
+													</TableCell>
+													<TableCell>
+														<div className="flex items-center gap-2">
+															<Button variant="ghost" size="sm" title="Preview" onClick={() => handleViewDocument(doc)}>
+																<Icon icon="solar:eye-bold-duotone" size={16} />
+															</Button>
 															{doc.fileData && (
-																<Button 
-																	variant="ghost" 
-																	size="sm" 
+																<Button
+																	variant="ghost"
+																	size="sm"
 																	title="Download"
 																	onClick={() => {
-																		const link = document.createElement('a');
+																		const link = document.createElement("a");
 																		link.href = doc.fileData!;
 																		link.download = doc.name;
 																		link.click();
 																	}}
 																>
-														<Icon icon="solar:download-bold-duotone" size={16} />
-													</Button>
+																	<Icon icon="solar:download-bold-duotone" size={16} />
+																</Button>
 															)}
-															<Button 
-																variant="ghost" 
-																size="sm" 
+															<Button
+																variant="ghost"
+																size="sm"
 																title="Delete"
 																onClick={() => handleDeleteDocument(doc.id || doc.dbId!)}
 															>
-														<Icon icon="solar:trash-bin-trash-bold-duotone" size={16} />
-													</Button>
-												</div>
-											</TableCell>
-										</TableRow>
+																<Icon icon="solar:trash-bin-trash-bold-duotone" size={16} />
+															</Button>
+														</div>
+													</TableCell>
+												</TableRow>
 											))
 										)}
-								</TableBody>
-							</Table>
-						</div>
+									</TableBody>
+								</Table>
+							</div>
 						)}
 					</CardContent>
 				</Card>
@@ -695,7 +704,7 @@ export default function Documents() {
 						<DialogTitle>Upload Document</DialogTitle>
 						<DialogDescription>Upload a new document to the project</DialogDescription>
 					</DialogHeader>
-							<div className="space-y-4">
+					<div className="space-y-4">
 						{/* File Upload Area */}
 						<div
 							onDragEnter={handleDragEnter}
@@ -713,24 +722,18 @@ export default function Documents() {
 									: "border-gray-300 hover:border-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900"
 							}`}
 						>
-							<input
-								ref={fileInputRef}
-								type="file"
-								className="hidden"
-								onChange={handleFileInputChange}
-								accept="*/*"
-							/>
-							<Icon 
-								icon={isDragging ? "solar:cloud-storage-bold-duotone" : "solar:cloud-upload-bold-duotone"} 
-								size={48} 
-								className={`mx-auto mb-4 ${isDragging ? "text-primary" : "text-gray-400"}`} 
+							<input ref={fileInputRef} type="file" className="hidden" onChange={handleFileInputChange} accept="*/*" />
+							<Icon
+								icon={isDragging ? "solar:cloud-storage-bold-duotone" : "solar:cloud-upload-bold-duotone"}
+								size={48}
+								className={`mx-auto mb-4 ${isDragging ? "text-primary" : "text-gray-400"}`}
 							/>
 							<Text className="font-semibold mb-2">
 								{isDragging ? "Drop file here" : uploadForm.file ? uploadForm.file.name : "Upload Document"}
 							</Text>
-									<Text variant="body2" className="text-muted-foreground mb-4">
-										Drag and drop files here, or click to select files
-									</Text>
+							<Text variant="body2" className="text-muted-foreground mb-4">
+								Drag and drop files here, or click to select files
+							</Text>
 							{uploadForm.file && (
 								<div className="mt-4 p-3 bg-muted/30 rounded-lg">
 									<Text className="text-sm font-medium">{uploadForm.file.name}</Text>
@@ -763,28 +766,35 @@ export default function Documents() {
 								placeholder="Enter document description"
 								rows={3}
 							/>
-								</div>
-								<div className="grid grid-cols-2 gap-4">
+						</div>
+						<div className="grid grid-cols-2 gap-4">
 							<div className="space-y-2">
 								<Label htmlFor="doc-project">Project</Label>
 								<Select
 									value={uploadForm.projectId?.toString() || "__none__"}
-									onValueChange={(value) => setUploadForm({ ...uploadForm, projectId: value !== "__none__" ? parseInt(value) : undefined })}
+									onValueChange={(value) =>
+										setUploadForm({ ...uploadForm, projectId: value !== "__none__" ? parseInt(value) : undefined })
+									}
 									disabled={isLoadingProjects}
 								>
 									<SelectTrigger id="doc-project">
-												<SelectValue placeholder="Select project" />
-											</SelectTrigger>
-											<SelectContent>
+										<SelectValue placeholder="Select project" />
+									</SelectTrigger>
+									<SelectContent>
 										<SelectItem value="__none__">No Project</SelectItem>
-										{projects.map((project) => (
-											<SelectItem key={project.id || project.dbId} value={project.dbId?.toString() || project.id}>
-												{project.name}
+										{projects
+											.filter((project) => project.dbId || project.id)
+											.map((project) => {
+												const projectId = String(project.dbId || project.id);
+												return (
+													<SelectItem key={projectId} value={projectId}>
+														{project.name}
 													</SelectItem>
-												))}
-											</SelectContent>
-										</Select>
-									</div>
+												);
+											})}
+									</SelectContent>
+								</Select>
+							</div>
 							<div className="space-y-2">
 								<Label htmlFor="doc-permissions">Permissions</Label>
 								<Select
@@ -793,19 +803,19 @@ export default function Documents() {
 								>
 									<SelectTrigger id="doc-permissions">
 										<SelectValue />
-											</SelectTrigger>
-											<SelectContent>
+									</SelectTrigger>
+									<SelectContent>
 										<SelectItem value="view_only">View Only</SelectItem>
 										<SelectItem value="view_edit">View & Edit</SelectItem>
 										<SelectItem value="full_access">Full Access</SelectItem>
-											</SelectContent>
-										</Select>
-									</div>
-								</div>
-								<div className="flex justify-end gap-2">
-									<Button variant="outline" onClick={() => setShowUpload(false)}>
-										Cancel
-									</Button>
+									</SelectContent>
+								</Select>
+							</div>
+						</div>
+						<div className="flex justify-end gap-2">
+							<Button variant="outline" onClick={() => setShowUpload(false)}>
+								Cancel
+							</Button>
 							<Button onClick={handleUploadDocument} disabled={isSubmitting || !uploadForm.fileData}>
 								{isSubmitting ? (
 									<>
@@ -819,11 +829,10 @@ export default function Documents() {
 									</>
 								)}
 							</Button>
-								</div>
-							</div>
+						</div>
+					</div>
 				</DialogContent>
 			</Dialog>
 		</div>
 	);
 }
-

@@ -1,5 +1,6 @@
 import { Outlet, Navigate } from "react-router";
 import { useStaffInfo } from "@/store/staffStore";
+import { usePortalNavData } from "@/hooks/use-portal-nav-data";
 import { driverNavData } from "../dashboard/nav/nav-data/nav-data-driver";
 import { ThemeLayout } from "#/enum";
 import Logo from "@/components/logo";
@@ -21,8 +22,8 @@ export default function DriverLayout() {
 				setIsLoading(false);
 				return;
 			}
-			
-			const storedStaffInfo = localStorage.getItem('staffInfo');
+
+			const storedStaffInfo = localStorage.getItem("staffInfo");
 			if (storedStaffInfo) {
 				try {
 					const parsed = JSON.parse(storedStaffInfo);
@@ -31,10 +32,10 @@ export default function DriverLayout() {
 						return;
 					}
 				} catch (e) {
-					console.error('Error parsing staff info:', e);
+					console.error("Error parsing staff info:", e);
 				}
 			}
-			
+
 			setTimeout(() => setIsLoading(false), 1000);
 		};
 
@@ -49,40 +50,40 @@ export default function DriverLayout() {
 		);
 	}
 
-	const userRole = staff?.role || (() => {
-		try {
-			const stored = localStorage.getItem('staffInfo');
-			if (stored) {
-				const parsed = JSON.parse(stored);
-				return parsed?.role || '';
+	const userRole =
+		staff?.role ||
+		(() => {
+			try {
+				const stored = localStorage.getItem("staffInfo");
+				if (stored) {
+					const parsed = JSON.parse(stored);
+					return parsed?.role || "";
+				}
+			} catch (e) {
+				console.error("Error reading staff info:", e);
 			}
-		} catch (e) {
-			console.error('Error reading staff info:', e);
-		}
-		return '';
-	})();
+			return "";
+		})();
 
-	const roleLower = (userRole || '').toLowerCase();
-	const controlPanel = (staff?.controlPanel || (staff as any)?.control_panel || '').toLowerCase().trim();
-	
-	const isDriverControlPanel = 
-		controlPanel === 'driver' || 
-		controlPanel === 'drivers' ||
-		controlPanel.includes('driver');
-	
+	const roleLower = (userRole || "").toLowerCase();
+	const controlPanel = (staff?.controlPanel || (staff as any)?.control_panel || "").toLowerCase().trim();
+
+	const isDriverControlPanel =
+		controlPanel === "driver" || controlPanel === "drivers" || controlPanel.includes("driver");
+
 	const allowedRoles = [
-		'admin', // Admin role for full staff management access
-		'driver',
-		'drivers',
-		'chauffeur',
-		'fleet driver',
-		'vehicle operator'
+		"admin", // Admin role for full staff management access
+		"driver",
+		"drivers",
+		"chauffeur",
+		"fleet driver",
+		"vehicle operator",
 	];
-	
-	const hasAccess = isDriverControlPanel || allowedRoles.some(role => roleLower.includes(role));
-	
+
+	const hasAccess = isDriverControlPanel || allowedRoles.some((role) => roleLower.includes(role));
+
 	if (!hasAccess) {
-		console.log('User role does not match Driver access. Current role:', userRole, 'Control Panel:', controlPanel);
+		console.log("User role does not match Driver access. Current role:", userRole, "Control Panel:", controlPanel);
 		return <Navigate to="/dashboard" replace />;
 	}
 
@@ -94,9 +95,10 @@ export default function DriverLayout() {
 }
 
 function MobileLayout() {
+	const filteredNavData = usePortalNavData(driverNavData);
 	return (
 		<>
-			<Header leftSlot={<NavMobileLayout data={driverNavData} />} />
+			<Header leftSlot={<NavMobileLayout data={filteredNavData} />} />
 			<Main />
 		</>
 	);
@@ -110,16 +112,18 @@ function PcLayout() {
 }
 
 function PcHorizontalLayout() {
+	const filteredNavData = usePortalNavData(driverNavData);
 	return (
 		<>
 			<Header leftSlot={<Logo />} />
-			<NavHorizontalLayout data={driverNavData} />
+			<NavHorizontalLayout data={filteredNavData} />
 			<Main />
 		</>
 	);
 }
 
 function PcVerticalLayout() {
+	const filteredNavData = usePortalNavData(driverNavData);
 	const settings = useSettings();
 	const { themeLayout } = settings;
 	const isTablet = useMediaQuery(between("md", "lg"));
@@ -130,14 +134,14 @@ function PcVerticalLayout() {
 
 	return (
 		<>
-			<NavVerticalLayout data={driverNavData} />
+			<NavVerticalLayout data={filteredNavData} />
 			<div
 				className="relative w-full min-h-screen flex flex-col transition-[padding] duration-300 ease-in-out"
 				style={{
 					paddingLeft: mainPaddingLeft,
 				}}
 			>
-				<Header leftSlot={<NavMobileLayout data={driverNavData} />} />
+				<Header leftSlot={<NavMobileLayout data={filteredNavData} />} />
 				<Main />
 			</div>
 		</>

@@ -10,6 +10,7 @@ import { Textarea } from "@/ui/textarea";
 import { Text } from "@/ui/typography";
 import { Checkbox } from "@/ui/checkbox";
 import { toast } from "sonner";
+import PhoneInput from "@/components/phone-input";
 import clientService, { type Client, type UpdateClientRequest } from "@/api/services/clientService";
 
 export default function EditClientPage() {
@@ -143,9 +144,7 @@ export default function EditClientPage() {
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Edit Client</h1>
-					<Text className="text-gray-600 mt-1">
-						Update client information and settings
-					</Text>
+					<Text className="text-gray-600 mt-1">Update client information and settings</Text>
 				</div>
 				<Button variant="outline" onClick={() => navigate("/teams/clients")}>
 					<Icon icon="solar:arrow-left-bold-duotone" size={18} className="mr-2" />
@@ -206,12 +205,11 @@ export default function EditClientPage() {
 							</div>
 							<div>
 								<Label htmlFor="phone">Phone Number</Label>
-								<Input
+								<PhoneInput
 									id="phone"
-									type="tel"
 									value={formData.phone || ""}
-									onChange={handleInputChange}
-									placeholder="+250 788 123 456"
+									onChange={(phone) => setFormData((prev) => ({ ...prev, phone }))}
+									placeholder="788 123 456"
 								/>
 							</div>
 						</div>
@@ -241,10 +239,7 @@ export default function EditClientPage() {
 						<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 							<div>
 								<Label htmlFor="status">Status</Label>
-								<Select
-									value={formData.status}
-									onValueChange={(value) => handleSelectChange("status", value)}
-								>
+								<Select value={formData.status} onValueChange={(value) => handleSelectChange("status", value)}>
 									<SelectTrigger id="status">
 										<SelectValue placeholder="Select status" />
 									</SelectTrigger>

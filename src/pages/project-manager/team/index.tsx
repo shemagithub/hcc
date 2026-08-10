@@ -12,18 +12,25 @@ import { Avatar, AvatarFallback } from "@/ui/avatar";
 import { Input } from "@/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { toast } from "sonner";
-import teamService, { type TeamMember, type ResourceAllocation, type WorkloadData, type SkillMatch } from "@/api/services/teamService";
+import teamService, {
+	type TeamMember,
+	type ResourceAllocation,
+	type WorkloadData,
+	type SkillMatch,
+} from "@/api/services/teamService";
 import projectService, { type Project } from "@/api/services/projectService";
+import CreateProjectTeamMemberDialog from "@/components/project-team/CreateProjectTeamMemberDialog";
+import { useStaffInfo } from "@/store/staffStore";
 
 export default function TeamPage() {
 	const navigate = useNavigate();
 	const location = useLocation();
 	const [searchTerm, setSearchTerm] = useState("");
 	const [activeTab, setActiveTab] = useState(() => {
-		if (location.pathname.includes('/allocation')) return 'allocation';
-		if (location.pathname.includes('/workload')) return 'workload';
-		if (location.pathname.includes('/skills')) return 'skills';
-		return 'overview';
+		if (location.pathname.includes("/allocation")) return "allocation";
+		if (location.pathname.includes("/workload")) return "workload";
+		if (location.pathname.includes("/skills")) return "skills";
+		return "overview";
 	});
 	const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
 	const [resourceAllocations, setResourceAllocations] = useState<ResourceAllocation[]>([]);
@@ -33,11 +40,28 @@ export default function TeamPage() {
 	const [selectedProject, setSelectedProject] = useState<string>("all");
 	const [isLoading, setIsLoading] = useState(true);
 	const [stats, setStats] = useState({
-		teamOverview: { total: 0, available: 0, busy: 0, unavailable: 0, averageWorkload: 0, totalSkills: 0, assignedToProjects: 0 },
-		resourceAllocation: { totalProjects: 0, totalResources: 0, averageUtilization: 0, totalEngineers: 0, totalSpecialists: 0, totalManagers: 0 },
+		teamOverview: {
+			total: 0,
+			available: 0,
+			busy: 0,
+			unavailable: 0,
+			averageWorkload: 0,
+			totalSkills: 0,
+			assignedToProjects: 0,
+		},
+		resourceAllocation: {
+			totalProjects: 0,
+			totalResources: 0,
+			averageUtilization: 0,
+			totalEngineers: 0,
+			totalSpecialists: 0,
+			totalManagers: 0,
+		},
 		workloadOverview: { total: 0, overloaded: 0, high: 0, normal: 0, light: 0, averageWorkload: 0 },
-		skillsMatching: { total: 0, withGaps: 0, adequate: 0, totalNeeded: 0, totalAvailable: 0, totalGap: 0 }
+		skillsMatching: { total: 0, withGaps: 0, adequate: 0, totalNeeded: 0, totalAvailable: 0, totalGap: 0 },
 	});
+	const staff = useStaffInfo();
+	const [createTeamLeadOpen, setCreateTeamLeadOpen] = useState(false);
 
 	useEffect(() => {
 		loadProjects();
@@ -63,32 +87,32 @@ export default function TeamPage() {
 			setIsLoading(true);
 			const projectId = selectedProject !== "all" ? parseInt(selectedProject) : undefined;
 
-			if (activeTab === 'overview') {
+			if (activeTab === "overview") {
 				const response = await teamService.getTeamOverview({
 					projectId,
-					search: searchTerm || undefined
+					search: searchTerm || undefined,
 				});
 				if (response.success) {
 					setTeamMembers(response.data || []);
-					setStats(prev => ({ ...prev, teamOverview: response.stats }));
+					setStats((prev) => ({ ...prev, teamOverview: response.stats }));
 				}
-			} else if (activeTab === 'allocation') {
+			} else if (activeTab === "allocation") {
 				const response = await teamService.getResourceAllocation({ projectId });
 				if (response.success) {
 					setResourceAllocations(response.data || []);
-					setStats(prev => ({ ...prev, resourceAllocation: response.stats }));
+					setStats((prev) => ({ ...prev, resourceAllocation: response.stats }));
 				}
-			} else if (activeTab === 'workload') {
+			} else if (activeTab === "workload") {
 				const response = await teamService.getWorkloadOverview({ projectId });
 				if (response.success) {
 					setWorkloadData(response.data || []);
-					setStats(prev => ({ ...prev, workloadOverview: response.stats }));
+					setStats((prev) => ({ ...prev, workloadOverview: response.stats }));
 				}
-			} else if (activeTab === 'skills') {
+			} else if (activeTab === "skills") {
 				const response = await teamService.getSkillsMatching({ projectId });
 				if (response.success) {
 					setSkillsMatching(response.data || []);
-					setStats(prev => ({ ...prev, skillsMatching: response.stats }));
+					setStats((prev) => ({ ...prev, skillsMatching: response.stats }));
 				}
 			}
 		} catch (error: any) {
@@ -102,12 +126,13 @@ export default function TeamPage() {
 	const filteredTeamMembers = useMemo(() => {
 		if (!searchTerm) return teamMembers;
 		const searchLower = searchTerm.toLowerCase();
-		return teamMembers.filter(member =>
-			member.name.toLowerCase().includes(searchLower) ||
-			member.role?.toLowerCase().includes(searchLower) ||
-			member.email?.toLowerCase().includes(searchLower) ||
-			member.project?.toLowerCase().includes(searchLower) ||
-			member.skills?.some(skill => skill.toLowerCase().includes(searchLower))
+		return teamMembers.filter(
+			(member) =>
+				member.name.toLowerCase().includes(searchLower) ||
+				member.role?.toLowerCase().includes(searchLower) ||
+				member.email?.toLowerCase().includes(searchLower) ||
+				member.project?.toLowerCase().includes(searchLower) ||
+				member.skills?.some((skill) => skill.toLowerCase().includes(searchLower)),
 		);
 	}, [teamMembers, searchTerm]);
 
@@ -147,15 +172,23 @@ export default function TeamPage() {
 		<div className="space-y-6">
 			<div className="flex items-center justify-between">
 				<div>
-					<Title as="h1" className="text-3xl font-bold">Team & Resources</Title>
+					<Title as="h1" className="text-3xl font-bold">
+						Team & Resources
+					</Title>
 					<Text className="text-muted-foreground mt-1">
 						Manage engineers, experts allocation, workload, and skill matching
 					</Text>
 				</div>
-				<Button onClick={() => navigate("/project-manager/dashboard")}>
-					<Icon icon="solar:arrow-left-bold-duotone" size={16} className="mr-2" />
-					Back to Dashboard
-				</Button>
+				<div className="flex gap-2">
+					<Button onClick={() => setCreateTeamLeadOpen(true)}>
+						<Icon icon="solar:user-plus-rounded-bold-duotone" size={16} className="mr-2" />
+						Create Team Lead
+					</Button>
+					<Button variant="outline" onClick={() => navigate("/project-manager/dashboard")}>
+						<Icon icon="solar:arrow-left-bold-duotone" size={16} className="mr-2" />
+						Back to Dashboard
+					</Button>
+				</div>
 			</div>
 
 			{/* Summary Cards */}
@@ -179,9 +212,7 @@ export default function TeamPage() {
 						<Icon icon="solar:check-circle-bold-duotone" size={20} className="text-green-600" />
 					</CardHeader>
 					<CardContent>
-						<div className="text-2xl font-bold text-green-600">
-							{stats.teamOverview.available}
-						</div>
+						<div className="text-2xl font-bold text-green-600">{stats.teamOverview.available}</div>
 						<Text variant="body2" className="text-muted-foreground">
 							Ready for assignment
 						</Text>
@@ -194,9 +225,7 @@ export default function TeamPage() {
 						<Icon icon="solar:chart-2-bold-duotone" size={20} className="text-orange-600" />
 					</CardHeader>
 					<CardContent>
-						<div className="text-2xl font-bold text-orange-600">
-							{stats.teamOverview.averageWorkload}%
-						</div>
+						<div className="text-2xl font-bold text-orange-600">{stats.teamOverview.averageWorkload}%</div>
 						<Text variant="body2" className="text-muted-foreground">
 							Across all members
 						</Text>
@@ -209,9 +238,7 @@ export default function TeamPage() {
 						<Icon icon="solar:danger-triangle-bold-duotone" size={20} className="text-red-600" />
 					</CardHeader>
 					<CardContent>
-						<div className="text-2xl font-bold text-red-600">
-							{stats.skillsMatching.withGaps}
-						</div>
+						<div className="text-2xl font-bold text-red-600">{stats.skillsMatching.withGaps}</div>
 						<Text variant="body2" className="text-muted-foreground">
 							Need attention
 						</Text>
@@ -250,7 +277,9 @@ export default function TeamPage() {
 					<Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
 						<TabsList className="grid w-full grid-cols-4">
 							<TabsTrigger value="overview">Team Overview ({stats.teamOverview.total})</TabsTrigger>
-							<TabsTrigger value="allocation">Resource Allocation ({stats.resourceAllocation.totalProjects})</TabsTrigger>
+							<TabsTrigger value="allocation">
+								Resource Allocation ({stats.resourceAllocation.totalProjects})
+							</TabsTrigger>
 							<TabsTrigger value="workload">Workload Overview ({stats.workloadOverview.total})</TabsTrigger>
 							<TabsTrigger value="skills">Skill Matching ({stats.skillsMatching.withGaps})</TabsTrigger>
 						</TabsList>
@@ -267,11 +296,18 @@ export default function TeamPage() {
 							) : (
 								<div className="space-y-4">
 									{filteredTeamMembers.map((member) => (
-										<div key={member.id || member.dbId} className="flex items-center justify-between p-4 rounded-lg border">
+										<div
+											key={member.id || member.dbId}
+											className="flex items-center justify-between p-4 rounded-lg border"
+										>
 											<div className="flex items-center gap-4 flex-1">
 												<Avatar className="h-12 w-12">
 													<AvatarFallback>
-														{member.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+														{member.name
+															.split(" ")
+															.map((n) => n[0])
+															.join("")
+															.toUpperCase()}
 													</AvatarFallback>
 												</Avatar>
 												<div className="flex-1">
@@ -285,26 +321,31 @@ export default function TeamPage() {
 														</Text>
 													)}
 													<div className="flex items-center gap-2 mt-2">
-														{member.skills && member.skills.slice(0, 5).map((skill, idx) => (
-															<Badge key={idx} variant="secondary" className="text-xs">{skill}</Badge>
-														))}
+														{member.skills &&
+															member.skills.slice(0, 5).map((skill, idx) => (
+																<Badge key={idx} variant="secondary" className="text-xs">
+																	{skill}
+																</Badge>
+															))}
 														{member.skills && member.skills.length > 5 && (
-															<Badge variant="outline" className="text-xs">+{member.skills.length - 5} more</Badge>
+															<Badge variant="outline" className="text-xs">
+																+{member.skills.length - 5} more
+															</Badge>
 														)}
 													</div>
 												</div>
 											</div>
 											<div className="flex items-center gap-4">
 												<div className="text-right">
-													<Text variant="body2" className="text-muted-foreground">Workload</Text>
+													<Text variant="body2" className="text-muted-foreground">
+														Workload
+													</Text>
 													<div className="flex items-center gap-2">
 														<Progress value={member.workload} className="w-24 h-2" />
 														<span className="font-medium">{member.workload}%</span>
 													</div>
 												</div>
-												<Badge className={getAvailabilityColor(member.availability)}>
-													{member.availability}
-												</Badge>
+												<Badge className={getAvailabilityColor(member.availability)}>{member.availability}</Badge>
 											</div>
 										</div>
 									))}
@@ -413,9 +454,7 @@ export default function TeamPage() {
 													</div>
 												</TableCell>
 												<TableCell>
-													<Badge className={getWorkloadStatusColor(member.status)}>
-														{member.status}
-													</Badge>
+													<Badge className={getWorkloadStatusColor(member.status)}>{member.status}</Badge>
 												</TableCell>
 											</TableRow>
 										))}
@@ -453,14 +492,10 @@ export default function TeamPage() {
 												<TableCell>{skill.needed}</TableCell>
 												<TableCell>{skill.available}</TableCell>
 												<TableCell>
-													<Badge variant={skill.gap > 0 ? "destructive" : "outline"}>
-														{skill.gap}
-													</Badge>
+													<Badge variant={skill.gap > 0 ? "destructive" : "outline"}>{skill.gap}</Badge>
 												</TableCell>
 												<TableCell>
-													<Badge variant={skill.gap > 0 ? "destructive" : "default"}>
-														{skill.status}
-													</Badge>
+													<Badge variant={skill.gap > 0 ? "destructive" : "default"}>{skill.status}</Badge>
 												</TableCell>
 											</TableRow>
 										))}
@@ -471,6 +506,25 @@ export default function TeamPage() {
 					</Tabs>
 				</CardContent>
 			</Card>
+
+			<CreateProjectTeamMemberDialog
+				open={createTeamLeadOpen}
+				onOpenChange={setCreateTeamLeadOpen}
+				projectId={
+					selectedProject !== "all"
+						? parseInt(selectedProject, 10)
+						: projects[0]?.dbId || (projects[0]?.id ? parseInt(String(projects[0].id), 10) : undefined)
+				}
+				defaultProjectRole="team_lead"
+				defaultDepartmentId={staff?.departmentId || null}
+				creatorProjectRole="project_manager"
+				isElevatedCreator
+				assignableRoles={["team_lead", "contributor", "viewer"]}
+				onCreated={() => {
+					toast.success("Team lead account created");
+					loadData();
+				}}
+			/>
 		</div>
 	);
 }

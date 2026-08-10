@@ -30,11 +30,26 @@ export const departmentDirectorRoutes: RouteObject[] = [
 			// Implementation Projects
 			{ path: "implementation", element: Component("/pages/department-director/implementation") },
 			{ path: "implementation/:id", element: Component("/pages/department-director/implementation/[id]") },
-			{ path: "implementation/:id/timeline/:phase", element: Component("/pages/department-director/implementation/[id]/timeline/[phase]") },
-			{ path: "implementation/:id/add-task", element: Component("/pages/department-director/implementation/[id]/add-task") },
-			{ path: "implementation/:id/add-deliverable", element: Component("/pages/department-director/implementation/[id]/add-deliverable") },
-			{ path: "implementation/:id/add-expense", element: Component("/pages/department-director/implementation/[id]/add-expense") },
-			{ path: "implementation/:id/add-risk", element: Component("/pages/department-director/implementation/[id]/add-risk") },
+			{
+				path: "implementation/:id/timeline/:phase",
+				element: Component("/pages/department-director/implementation/[id]/timeline/[phase]"),
+			},
+			{
+				path: "implementation/:id/add-task",
+				element: Component("/pages/department-director/implementation/[id]/add-task"),
+			},
+			{
+				path: "implementation/:id/add-deliverable",
+				element: Component("/pages/department-director/implementation/[id]/add-deliverable"),
+			},
+			{
+				path: "implementation/:id/add-expense",
+				element: Component("/pages/department-director/implementation/[id]/add-expense"),
+			},
+			{
+				path: "implementation/:id/add-risk",
+				element: Component("/pages/department-director/implementation/[id]/add-risk"),
+			},
 			// Deliverables & Reviews
 			{ path: "deliverables", element: Component("/pages/department-director/deliverables") },
 			{ path: "deliverables/pending", element: Component("/pages/department-director/deliverables") },
@@ -73,14 +88,30 @@ export const departmentDirectorRoutes: RouteObject[] = [
 			{ path: "settings", element: Component("/pages/settings/system") },
 			// AI Super Agents
 			{ path: "ai-super-agents", element: Component("/pages/department-director/ai-super-agents") },
-			{ path: "ai-super-agents/invoice-checker", element: Component("/pages/department-director/ai-super-agents/invoice-checker") },
-			{ path: "ai-super-agents/proposal-builder", element: Component("/pages/department-director/ai-super-agents/proposal-builder") },
-			{ path: "ai-super-agents/contract-analyzer", element: Component("/pages/department-director/ai-super-agents/contract-analyzer") },
-			{ path: "ai-super-agents/project-health", element: Component("/pages/department-director/ai-super-agents/project-health") },
+			{
+				path: "ai-super-agents/invoice-checker",
+				element: Component("/pages/department-director/ai-super-agents/invoice-checker"),
+			},
+			{
+				path: "ai-super-agents/proposal-builder",
+				element: Component("/pages/department-director/ai-super-agents/proposal-builder"),
+			},
+			{
+				path: "ai-super-agents/contract-analyzer",
+				element: Component("/pages/department-director/ai-super-agents/contract-analyzer"),
+			},
+			{
+				path: "ai-super-agents/project-health",
+				element: Component("/pages/department-director/ai-super-agents/project-health"),
+			},
 			{ path: "brain-ai-assistant", element: Component("/pages/department-director/brain-ai-assistant") },
+			// Leave
+			{ path: "leave", element: Component("/pages/employee/leave") },
+			{ path: "leave/request", element: Component("/pages/employee/leave/request") },
+			{ path: "leave/manage", element: Component("/pages/leave/manage") },
+			{ path: "leave/:id", element: Component("/pages/employee/leave/[id]") },
 			// Profile & Settings
 			{ path: "profile", element: Component("/pages/management/user/profile") },
 		],
 	},
 ];
-

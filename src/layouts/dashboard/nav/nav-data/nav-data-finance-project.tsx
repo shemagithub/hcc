@@ -13,12 +13,17 @@ export const financeProjectNavData = [
 		],
 	},
 	{
-		name: "sys.nav.projects",
+		name: "sys.nav.projects_section",
 		items: [
 			{
 				title: "Opportunities",
 				path: "/finance-project/opportunities",
 				icon: <Icon icon="solar:target-bold-duotone" size="24" />,
+			},
+			{
+				title: "sys.nav.projects.proposal",
+				path: "/projects/proposals",
+				icon: <Icon icon="solar:document-add-bold-duotone" size="24" />,
 			},
 			{
 				title: "Assigned Projects",
@@ -28,7 +33,7 @@ export const financeProjectNavData = [
 		],
 	},
 	{
-		name: "sys.nav.finance",
+		name: "sys.nav.finance_section",
 		items: [
 			{
 				title: "Project Budgets",
@@ -63,7 +68,7 @@ export const financeProjectNavData = [
 		],
 	},
 	{
-		name: "sys.nav.reports",
+		name: "sys.nav.reports_section",
 		items: [
 			{
 				title: "Reports",
@@ -137,7 +142,22 @@ export const financeProjectNavData = [
 		],
 	},
 	{
-		name: "sys.nav.settings",
+		name: "sys.nav.requests",
+		items: [
+			{
+				title: "My Leave",
+				path: "/finance-project/leave",
+				icon: <Icon icon="solar:calendar-bold-duotone" size="24" />,
+			},
+			{
+				title: "Leave Management",
+				path: "/finance-project/leave/manage",
+				icon: <Icon icon="solar:clipboard-check-bold-duotone" size="24" />,
+			},
+		],
+	},
+	{
+		name: "sys.nav.settings_section",
 		items: [
 			{
 				title: "Settings",
@@ -147,4 +167,3 @@ export const financeProjectNavData = [
 		],
 	},
 ];
-

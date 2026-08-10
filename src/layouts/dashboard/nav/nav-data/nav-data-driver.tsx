@@ -72,7 +72,7 @@ export const driverNavData = [
 		],
 	},
 	{
-		name: "sys.nav.collaboration",
+		name: "sys.nav.collaboration_section",
 		items: [
 			{
 				title: "Messenger",
@@ -113,6 +113,21 @@ export const driverNavData = [
 				title: "Roles",
 				path: "/driver/roles",
 				icon: <Icon icon="solar:shield-user-bold-duotone" size="24" />,
+			},
+		],
+	},
+	{
+		name: "sys.nav.requests",
+		items: [
+			{
+				title: "My Leave",
+				path: "/driver/leave",
+				icon: <Icon icon="solar:calendar-bold-duotone" size="24" />,
+			},
+			{
+				title: "Leave Management",
+				path: "/driver/leave/manage",
+				icon: <Icon icon="solar:clipboard-check-bold-duotone" size="24" />,
 			},
 		],
 	},

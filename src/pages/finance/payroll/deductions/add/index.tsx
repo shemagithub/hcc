@@ -28,7 +28,7 @@ export default function AddDeductionPage() {
 		percentage: null,
 		currency: "USD",
 		paymentPeriod: null,
-		effectiveDate: new Date().toISOString().split('T')[0],
+		effectiveDate: new Date().toISOString().split("T")[0],
 		endDate: null,
 		status: "active",
 		description: null,
@@ -87,9 +87,7 @@ export default function AddDeductionPage() {
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Add Deduction</h1>
-					<Text className="text-gray-600 mt-1">
-						Create a new payroll deduction
-					</Text>
+					<Text className="text-gray-600 mt-1">Create a new payroll deduction</Text>
 				</div>
 				<Button variant="outline" onClick={() => navigate("/finance/payroll/deductions")}>
 					<Icon icon="solar:arrow-left-bold-duotone" size={18} className="mr-2" />
@@ -112,18 +110,22 @@ export default function AddDeductionPage() {
 								<Label htmlFor="staffId">Staff Member *</Label>
 								<Select
 									value={formData.staffId ? formData.staffId.toString() : "all"}
-									onValueChange={(value) => setFormData({ ...formData, staffId: value === "all" ? 0 : parseInt(value) })}
+									onValueChange={(value) =>
+										setFormData({ ...formData, staffId: value === "all" ? 0 : parseInt(value) })
+									}
 									disabled={isLoadingStaff}
 								>
 									<SelectTrigger>
 										<SelectValue placeholder="Select staff member" />
 									</SelectTrigger>
 									<SelectContent>
-										{staff.map((s) => (
-											<SelectItem key={s.id} value={s.id?.toString() || ""}>
-												{s.firstName} {s.lastName} - {s.position}
-											</SelectItem>
-										))}
+										{staff
+											.filter((member) => member.id)
+											.map((member) => (
+												<SelectItem key={member.id} value={String(member.id)}>
+													{member.firstName} {member.lastName} - {member.position}
+												</SelectItem>
+											))}
 									</SelectContent>
 								</Select>
 							</div>
@@ -181,7 +183,9 @@ export default function AddDeductionPage() {
 										min="0"
 										max="100"
 										value={formData.percentage || ""}
-										onChange={(e) => setFormData({ ...formData, percentage: e.target.value ? parseFloat(e.target.value) : null })}
+										onChange={(e) =>
+											setFormData({ ...formData, percentage: e.target.value ? parseFloat(e.target.value) : null })
+										}
 										placeholder="e.g., 7.5"
 									/>
 								</div>
@@ -253,26 +257,34 @@ export default function AddDeductionPage() {
 						</CardHeader>
 						<CardContent className="space-y-4">
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Staff Member</Text>
+								<Text variant="body2" className="text-gray-600">
+									Staff Member
+								</Text>
 								<Text className="font-semibold">
-									{staff.find(s => s.id === formData.staffId) 
-										? `${staff.find(s => s.id === formData.staffId)?.firstName} ${staff.find(s => s.id === formData.staffId)?.lastName}`
+									{staff.find((s) => s.id === formData.staffId)
+										? `${staff.find((s) => s.id === formData.staffId)?.firstName} ${staff.find((s) => s.id === formData.staffId)?.lastName}`
 										: "Not selected"}
 								</Text>
 							</div>
 
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Deduction Type</Text>
+								<Text variant="body2" className="text-gray-600">
+									Deduction Type
+								</Text>
 								<Text className="font-semibold capitalize">{formData.deductionType}</Text>
 							</div>
 
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Deduction Name</Text>
+								<Text variant="body2" className="text-gray-600">
+									Deduction Name
+								</Text>
 								<Text className="font-semibold">{formData.name || "Not specified"}</Text>
 							</div>
 
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Amount</Text>
+								<Text variant="body2" className="text-gray-600">
+									Amount
+								</Text>
 								<Text className="font-semibold text-red-600">
 									{formData.amount > 0 ? formatCurrency(formData.amount) : "Not specified"}
 								</Text>
@@ -280,13 +292,17 @@ export default function AddDeductionPage() {
 
 							{formData.percentage && (
 								<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-									<Text variant="body2" className="text-gray-600">Percentage</Text>
+									<Text variant="body2" className="text-gray-600">
+										Percentage
+									</Text>
 									<Text className="font-semibold">{formData.percentage}%</Text>
 								</div>
 							)}
 
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Effective Date</Text>
+								<Text variant="body2" className="text-gray-600">
+									Effective Date
+								</Text>
 								<Text className="font-semibold">
 									{formData.effectiveDate ? new Date(formData.effectiveDate).toLocaleDateString() : "Not specified"}
 								</Text>
@@ -294,7 +310,9 @@ export default function AddDeductionPage() {
 
 							{formData.endDate && (
 								<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-									<Text variant="body2" className="text-gray-600">End Date</Text>
+									<Text variant="body2" className="text-gray-600">
+										End Date
+									</Text>
 									<Text className="font-semibold">{new Date(formData.endDate).toLocaleDateString()}</Text>
 								</div>
 							)}

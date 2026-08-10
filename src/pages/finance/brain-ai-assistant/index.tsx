@@ -243,12 +243,20 @@ export default function BrainAIAssistant() {
 	};
 
 	const quickActions = [
-		{ label: "Project Status", query: "What is the current status of all projects?", icon: "solar:chart-square-bold-duotone" },
+		{
+			label: "Project Status",
+			query: "What is the current status of all projects?",
+			icon: "solar:chart-square-bold-duotone",
+		},
 		{ label: "Delayed Tasks", query: "Which tasks are delayed and why?", icon: "solar:clock-circle-bold-duotone" },
 		{ label: "Today's Priorities", query: "What should I focus on today?", icon: "solar:star-bold-duotone" },
 		{ label: "Budget Analysis", query: "Analyze the current project budgets", icon: "solar:wallet-bold-duotone" },
 		{ label: "Draft Report", query: "Help me draft a progress report", icon: "solar:document-text-bold-duotone" },
-		{ label: "Risk Assessment", query: "What are the current project risks?", icon: "solar:danger-triangle-bold-duotone" },
+		{
+			label: "Risk Assessment",
+			query: "What are the current project risks?",
+			icon: "solar:danger-triangle-bold-duotone",
+		},
 	];
 
 	const handleQuickAction = (query: string) => {
@@ -387,14 +395,10 @@ export default function BrainAIAssistant() {
 										<div className="space-y-4">
 											{messages.map((message) => (
 												<div key={message.id}>
-													<div
-														className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
-													>
+													<div className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
 														<div
 															className={`max-w-[80%] rounded-lg p-4 ${
-																message.role === "user"
-																	? "bg-blue-500 text-white"
-																	: "bg-gray-100 text-gray-900"
+																message.role === "user" ? "bg-blue-500 text-white" : "bg-gray-100 text-gray-900"
 															}`}
 														>
 															<Text className="text-sm whitespace-pre-wrap">{message.content}</Text>
@@ -487,16 +491,16 @@ export default function BrainAIAssistant() {
 											<SelectValue placeholder="Select project" />
 										</SelectTrigger>
 										<SelectContent>
-											{projects.map((project) => (
-												<SelectItem key={project.id} value={project.id?.toString() || ""}>
-													{project.name}
-												</SelectItem>
-											))}
+											{projects
+												.filter((project) => project.id != null && project.id !== "")
+												.map((project) => (
+													<SelectItem key={project.id} value={String(project.id)}>
+														{project.name}
+													</SelectItem>
+												))}
 										</SelectContent>
 									</Select>
-									<Text className="text-xs text-gray-500 mt-2">
-										AI will use this project context for responses
-									</Text>
+									<Text className="text-xs text-gray-500 mt-2">AI will use this project context for responses</Text>
 								</CardContent>
 							</Card>
 
@@ -556,7 +560,9 @@ export default function BrainAIAssistant() {
 													<Text className="font-semibold text-sm mb-2">Risks:</Text>
 													<ul className="list-disc list-inside space-y-1">
 														{insight.risks.map((risk, index) => (
-															<li key={index} className="text-sm text-gray-600">{risk}</li>
+															<li key={index} className="text-sm text-gray-600">
+																{risk}
+															</li>
 														))}
 													</ul>
 												</div>
@@ -566,7 +572,9 @@ export default function BrainAIAssistant() {
 													<Text className="font-semibold text-sm mb-2">Recommended Actions:</Text>
 													<ul className="list-disc list-inside space-y-1">
 														{insight.nextActions.map((action, index) => (
-															<li key={index} className="text-sm text-gray-600">{action}</li>
+															<li key={index} className="text-sm text-gray-600">
+																{action}
+															</li>
 														))}
 													</ul>
 												</div>
@@ -609,9 +617,7 @@ export default function BrainAIAssistant() {
 												<Badge variant="outline">{action.category}</Badge>
 											</TableCell>
 											<TableCell>
-												<Badge variant={getPriorityColor(action.priority) as any}>
-													{action.priority}
-												</Badge>
+												<Badge variant={getPriorityColor(action.priority) as any}>{action.priority}</Badge>
 											</TableCell>
 											<TableCell>{action.dueDate || "N/A"}</TableCell>
 											<TableCell>
@@ -662,9 +668,7 @@ export default function BrainAIAssistant() {
 															<Text>{doc.size}</Text>
 															<Text>{doc.uploadDate.toLocaleDateString()}</Text>
 														</div>
-														{doc.summary && (
-															<Text className="text-sm text-gray-600 mt-2">{doc.summary}</Text>
-														)}
+														{doc.summary && <Text className="text-sm text-gray-600 mt-2">{doc.summary}</Text>}
 													</div>
 													<Button size="sm" variant="outline">
 														<Icon icon="solar:eye-bold-duotone" size={14} className="mr-1" />
@@ -691,43 +695,31 @@ export default function BrainAIAssistant() {
 								<div className="flex items-center justify-between">
 									<div>
 										<Text className="font-medium">Project Insights</Text>
-										<Text className="text-sm text-gray-500">
-											Enable real-time project status and insights
-										</Text>
+										<Text className="text-sm text-gray-500">Enable real-time project status and insights</Text>
 									</div>
 									<Switch
 										checked={aiSettings.enableProjectInsights}
-										onCheckedChange={(checked) =>
-											setAiSettings({ ...aiSettings, enableProjectInsights: checked })
-										}
+										onCheckedChange={(checked) => setAiSettings({ ...aiSettings, enableProjectInsights: checked })}
 									/>
 								</div>
 								<div className="flex items-center justify-between">
 									<div>
 										<Text className="font-medium">Document Analysis</Text>
-										<Text className="text-sm text-gray-500">
-											Enable document upload and analysis features
-										</Text>
+										<Text className="text-sm text-gray-500">Enable document upload and analysis features</Text>
 									</div>
 									<Switch
 										checked={aiSettings.enableDocumentAnalysis}
-										onCheckedChange={(checked) =>
-											setAiSettings({ ...aiSettings, enableDocumentAnalysis: checked })
-										}
+										onCheckedChange={(checked) => setAiSettings({ ...aiSettings, enableDocumentAnalysis: checked })}
 									/>
 								</div>
 								<div className="flex items-center justify-between">
 									<div>
 										<Text className="font-medium">Decision Support</Text>
-										<Text className="text-sm text-gray-500">
-											Enable what-if analysis and decision recommendations
-										</Text>
+										<Text className="text-sm text-gray-500">Enable what-if analysis and decision recommendations</Text>
 									</div>
 									<Switch
 										checked={aiSettings.enableDecisionSupport}
-										onCheckedChange={(checked) =>
-											setAiSettings({ ...aiSettings, enableDecisionSupport: checked })
-										}
+										onCheckedChange={(checked) => setAiSettings({ ...aiSettings, enableDecisionSupport: checked })}
 									/>
 								</div>
 								<div className="flex items-center justify-between">
@@ -739,23 +731,17 @@ export default function BrainAIAssistant() {
 									</div>
 									<Switch
 										checked={aiSettings.enableWritingAssistance}
-										onCheckedChange={(checked) =>
-											setAiSettings({ ...aiSettings, enableWritingAssistance: checked })
-										}
+										onCheckedChange={(checked) => setAiSettings({ ...aiSettings, enableWritingAssistance: checked })}
 									/>
 								</div>
 								<div className="flex items-center justify-between">
 									<div>
 										<Text className="font-medium">Notifications</Text>
-										<Text className="text-sm text-gray-500">
-											Enable daily briefings and smart reminders
-										</Text>
+										<Text className="text-sm text-gray-500">Enable daily briefings and smart reminders</Text>
 									</div>
 									<Switch
 										checked={aiSettings.enableNotifications}
-										onCheckedChange={(checked) =>
-											setAiSettings({ ...aiSettings, enableNotifications: checked })
-										}
+										onCheckedChange={(checked) => setAiSettings({ ...aiSettings, enableNotifications: checked })}
 									/>
 								</div>
 							</div>
@@ -763,9 +749,7 @@ export default function BrainAIAssistant() {
 								<Text className="font-medium mb-2">Response Detail Level</Text>
 								<Select
 									value={aiSettings.responseDetailLevel}
-									onValueChange={(value: any) =>
-										setAiSettings({ ...aiSettings, responseDetailLevel: value })
-									}
+									onValueChange={(value: any) => setAiSettings({ ...aiSettings, responseDetailLevel: value })}
 								>
 									<SelectTrigger>
 										<SelectValue />
@@ -776,9 +760,7 @@ export default function BrainAIAssistant() {
 										<SelectItem value="detailed">Detailed</SelectItem>
 									</SelectContent>
 								</Select>
-								<Text className="text-sm text-gray-500 mt-2">
-									Controls how detailed AI responses are
-								</Text>
+								<Text className="text-sm text-gray-500 mt-2">Controls how detailed AI responses are</Text>
 							</div>
 						</CardContent>
 					</Card>

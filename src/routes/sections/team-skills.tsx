@@ -54,6 +54,11 @@ export const teamSkillsRoutes: RouteObject[] = [
 			},
 			// Brain AI Assistant
 			{ path: "brain-ai-assistant", element: Component("/pages/team-skills/brain-ai-assistant") },
+			// Leave
+			{ path: "leave", element: Component("/pages/employee/leave") },
+			{ path: "leave/request", element: Component("/pages/employee/leave/request") },
+			{ path: "leave/manage", element: Component("/pages/leave/manage") },
+			{ path: "leave/:id", element: Component("/pages/employee/leave/[id]") },
 			// Profile & Settings
 			{ path: "profile", element: Component("/pages/management/user/profile") },
 		],

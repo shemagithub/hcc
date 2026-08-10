@@ -10,10 +10,11 @@ import { Badge } from "@/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ui/table";
 import { toast } from "sonner";
 import roleService, { type Role } from "@/api/services/roleService";
-
+import { useConfirm } from "@/components/confirm-dialog";
 
 export default function RolesPage() {
 	const navigate = useNavigate();
+	const { confirm } = useConfirm();
 	const [searchTerm, setSearchTerm] = useState("");
 	const [statusFilter, setStatusFilter] = useState<string>("all");
 	const [roles, setRoles] = useState<Role[]>([]);
@@ -66,7 +67,6 @@ export default function RolesPage() {
 		}
 	};
 
-
 	const filteredRoles = roles.filter((role) => {
 		const matchesSearch =
 			role.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -85,20 +85,30 @@ export default function RolesPage() {
 	};
 
 	const handleDeleteRole = async (role: Role) => {
-		if (window.confirm(`Are you sure you want to delete ${role.name}? This action cannot be undone.`)) {
-			try {
-				const response = await roleService.deleteRole(role.id);
-				if (response.success) {
-					toast.success(`${role.name} has been deleted successfully`);
-					// Reload roles
-					loadRoles();
-				} else {
-					toast.error(response.message || "Failed to delete role");
-				}
-			} catch (error) {
-				console.error("Error deleting role:", error);
-				toast.error("Error deleting role. Please try again.");
+		if (role.isSystem) {
+			toast.error("System roles cannot be deleted. Deactivate the role instead.");
+			return;
+		}
+		if ((role.userCount || 0) > 0) {
+			toast.error(`Cannot delete "${role.name}" while ${role.userCount} staff member(s) are assigned.`);
+			return;
+		}
+
+		if (!(await confirm(`Are you sure you want to delete ${role.name}? This action cannot be undone.`))) {
+			return;
+		}
+		try {
+			const response = await roleService.deleteRole(role.id);
+			if (response.success) {
+				toast.success(`${role.name} has been deleted successfully`);
+				// Reload roles
+				loadRoles();
+			} else {
+				toast.error(response.message || "Failed to delete role");
 			}
+		} catch (error) {
+			console.error("Error deleting role:", error);
+			toast.error("Error deleting role. Please try again.");
 		}
 	};
 
@@ -120,7 +130,6 @@ export default function RolesPage() {
 			toast.error("Error updating role status. Please try again.");
 		}
 	};
-
 
 	return (
 		<div className="space-y-6">
@@ -147,9 +156,7 @@ export default function RolesPage() {
 					</CardHeader>
 					<CardContent>
 						<div className="text-2xl font-bold">{stats.total}</div>
-						<p className="text-xs text-muted-foreground">
-							{stats.active} active roles
-						</p>
+						<p className="text-xs text-muted-foreground">{stats.active} active roles</p>
 					</CardContent>
 				</Card>
 				<Card>
@@ -159,9 +166,7 @@ export default function RolesPage() {
 					</CardHeader>
 					<CardContent>
 						<div className="text-2xl font-bold">{stats.active}</div>
-						<p className="text-xs text-muted-foreground">
-							Currently in use
-						</p>
+						<p className="text-xs text-muted-foreground">Currently in use</p>
 					</CardContent>
 				</Card>
 				<Card>
@@ -171,9 +176,7 @@ export default function RolesPage() {
 					</CardHeader>
 					<CardContent>
 						<div className="text-2xl font-bold">{stats.inactive}</div>
-						<p className="text-xs text-muted-foreground">
-							Temporarily disabled
-						</p>
+						<p className="text-xs text-muted-foreground">Temporarily disabled</p>
 					</CardContent>
 				</Card>
 			</div>
@@ -183,7 +186,8 @@ export default function RolesPage() {
 				<CardHeader>
 					<CardTitle>Role Management</CardTitle>
 					<CardDescription>
-						Search and filter roles. Use the action buttons to view, edit, update status, or delete roles directly from the table.
+						Search and filter roles. Use the action buttons to view, edit, update status, or delete roles directly from
+						the table.
 					</CardDescription>
 				</CardHeader>
 				<CardContent>
@@ -219,7 +223,8 @@ export default function RolesPage() {
 				<CardHeader>
 					<CardTitle>All Roles</CardTitle>
 					<CardDescription>
-						{filteredRoles.length} role{filteredRoles.length !== 1 ? "s" : ""} found. Click the action buttons to manage each role.
+						{filteredRoles.length} role{filteredRoles.length !== 1 ? "s" : ""} found. Click the action buttons to manage
+						each role.
 					</CardDescription>
 				</CardHeader>
 				<CardContent>
@@ -248,14 +253,15 @@ export default function RolesPage() {
 											<TableCell>
 												<div>
 													<div className="font-medium">{role.name}</div>
-													<div className="text-sm text-muted-foreground">
-														{role.description}
-													</div>
+													<div className="text-sm text-muted-foreground">{role.description}</div>
 												</div>
 											</TableCell>
 											<TableCell>
 												<div className="flex items-center space-x-1">
-													<Icon icon="solar:users-group-rounded-bold-duotone" className="h-4 w-4 text-muted-foreground" />
+													<Icon
+														icon="solar:users-group-rounded-bold-duotone"
+														className="h-4 w-4 text-muted-foreground"
+													/>
 													<span>{role.userCount}</span>
 												</div>
 											</TableCell>
@@ -271,25 +277,13 @@ export default function RolesPage() {
 													{role.status}
 												</Badge>
 											</TableCell>
-											<TableCell>
-												{new Date(role.createdAt).toLocaleDateString()}
-											</TableCell>
+											<TableCell>{new Date(role.createdAt).toLocaleDateString()}</TableCell>
 											<TableCell className="text-right">
 												<div className="flex justify-end space-x-1">
-													<Button
-														variant="outline"
-														size="sm"
-														onClick={() => handleViewRole(role)}
-														title="View Details"
-													>
+													<Button variant="outline" size="sm" onClick={() => handleViewRole(role)} title="View Details">
 														<Icon icon="solar:eye-bold-duotone" className="h-4 w-4" />
 													</Button>
-													<Button
-														variant="outline"
-														size="sm"
-														onClick={() => handleEditRole(role)}
-														title="Edit Role"
-													>
+													<Button variant="outline" size="sm" onClick={() => handleEditRole(role)} title="Edit Role">
 														<Icon icon="solar:pen-bold-duotone" className="h-4 w-4" />
 													</Button>
 													<Button
@@ -298,20 +292,30 @@ export default function RolesPage() {
 														onClick={() => handleToggleStatus(role)}
 														title={`${role.status === "active" ? "Deactivate" : "Activate"} Role`}
 													>
-														<Icon 
-															icon={role.status === "active" ? "solar:pause-circle-bold-duotone" : "solar:play-circle-bold-duotone"} 
-															className="h-4 w-4" 
+														<Icon
+															icon={
+																role.status === "active"
+																	? "solar:pause-circle-bold-duotone"
+																	: "solar:play-circle-bold-duotone"
+															}
+															className="h-4 w-4"
 														/>
 													</Button>
-													<Button
-														variant="outline"
-														size="sm"
-														onClick={() => handleDeleteRole(role)}
-														title="Delete Role"
-														className="text-destructive hover:text-destructive"
-													>
-														<Icon icon="solar:trash-bin-trash-bold-duotone" className="h-4 w-4" />
-													</Button>
+													{!(role.isSystem || (role.userCount || 0) > 0) ? (
+														<Button
+															variant="outline"
+															size="sm"
+															onClick={() => handleDeleteRole(role)}
+															title="Delete Role"
+															className="text-destructive hover:text-destructive"
+														>
+															<Icon icon="solar:trash-bin-trash-bold-duotone" className="h-4 w-4" />
+														</Button>
+													) : (
+														<Button variant="outline" size="sm" disabled title="Protected system role or role in use">
+															<Icon icon="solar:lock-bold-duotone" className="h-4 w-4" />
+														</Button>
+													)}
 												</div>
 											</TableCell>
 										</TableRow>

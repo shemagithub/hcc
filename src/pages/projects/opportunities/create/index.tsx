@@ -13,6 +13,13 @@ import opportunityService from "@/api/services/opportunityService";
 import departmentService, { type Department } from "@/api/services/departmentService";
 import staffService, { type StaffUser } from "@/api/services/staffService";
 import { useStaffInfo } from "@/store/staffStore";
+import CountrySelect from "@/components/country-select";
+import {
+	OPPORTUNITY_DECISIONS,
+	OPPORTUNITY_URGENCY_LEVELS,
+	type OpportunityDecision,
+	type OpportunityUrgency,
+} from "@/constants/opportunity-options";
 
 interface NewOpportunityForm {
 	department: string;
@@ -29,13 +36,13 @@ interface NewOpportunityForm {
 	winProbabilityDocumentBase64?: string;
 	bidCurrency: string;
 	fundAgency: string;
-	urgency: string;
+	urgency: OpportunityUrgency;
 	supportingDocument: File | null;
 	supportingDocumentBase64?: string;
 	comment: string;
 	year: string;
 	status: "open" | "qualified" | "proposal" | "won" | "lost";
-	decision: "pending" | "approved" | "rejected" | "under_review" | "cancelled";
+	decision: OpportunityDecision;
 	value: number;
 	expectedCloseDate: string;
 	assignedTo: string[]; // Array of staff emails
@@ -65,13 +72,13 @@ export default function CreateOpportunityPage() {
 		winProbabilityDocumentBase64: undefined,
 		bidCurrency: "",
 		fundAgency: "",
-		urgency: "medium",
+		urgency: "not_urgent",
 		supportingDocument: null,
 		supportingDocumentBase64: undefined,
 		comment: "",
 		year: new Date().getFullYear().toString(),
 		status: "open",
-		decision: "pending",
+		decision: "submitted",
 		value: 0,
 		expectedCloseDate: "",
 		assignedTo: currentUserEmail ? [currentUserEmail] : [], // Pre-select current user
@@ -125,10 +132,10 @@ export default function CreateOpportunityPage() {
 			});
 
 			let backendResponse = response;
-			if (response && typeof response === 'object' && 'data' in response && 'status' in response) {
+			if (response && typeof response === "object" && "data" in response && "status" in response) {
 				backendResponse = response.data;
 			}
-			
+
 			if (backendResponse?.success && Array.isArray(backendResponse.data)) {
 				setStaffMembers(backendResponse.data);
 			} else if (Array.isArray(backendResponse?.data)) {
@@ -172,7 +179,8 @@ export default function CreateOpportunityPage() {
 		}
 
 		// Show loading message for large files
-		if (file.size > 10 * 1024 * 1024) { // > 10MB
+		if (file.size > 10 * 1024 * 1024) {
+			// > 10MB
 			toast.info(`Processing large file (${(file.size / 1024 / 1024).toFixed(2)}MB). This may take a moment...`);
 		}
 
@@ -182,7 +190,7 @@ export default function CreateOpportunityPage() {
 				const base64String = reader.result as string;
 				// Remove data URL prefix if present
 				const base64Data = base64String.includes(",") ? base64String.split(",")[1] : base64String;
-				
+
 				// Double-check the base64 size (should not exceed ~267MB for 200MB file)
 				// MySQL max_allowed_packet is 300MB, so we add a safety margin
 				const maxBase64Size = 300 * 1024 * 1024; // 300MB max
@@ -190,18 +198,18 @@ export default function CreateOpportunityPage() {
 					toast.error(`File is too large after encoding. Please upload a smaller file.`);
 					return;
 				}
-				
+
 				setNewOpportunityForm((prev) => ({
 					...prev,
 					[field]: file,
 					[`${field}Base64`]: base64Data,
 				}));
-				
+
 				toast.success(`File "${file.name}" uploaded successfully`);
 			};
 			reader.onerror = () => {
-				console.error('Error reading file');
-				toast.error('Failed to read file. Please try again.');
+				console.error("Error reading file");
+				toast.error("Failed to read file. Please try again.");
 			};
 			reader.onprogress = (e) => {
 				if (e.lengthComputable && file.size > 10 * 1024 * 1024) {
@@ -214,8 +222,8 @@ export default function CreateOpportunityPage() {
 			};
 			reader.readAsDataURL(file);
 		} catch (error) {
-			console.error('Error reading file:', error);
-			toast.error('Failed to read file. Please try again.');
+			console.error("Error reading file:", error);
+			toast.error("Failed to read file. Please try again.");
 		}
 	};
 
@@ -229,7 +237,7 @@ export default function CreateOpportunityPage() {
 				return;
 			}
 			if (!newOpportunityForm.country?.trim()) {
-				toast.error("Please enter a country");
+				toast.error("Please select a country");
 				return;
 			}
 			if (!newOpportunityForm.name?.trim()) {
@@ -262,12 +270,12 @@ export default function CreateOpportunityPage() {
 			}
 
 			// Use base64 data if available, otherwise use filename
-			const winProbabilityDoc = newOpportunityForm.winProbabilityDocumentBase64 
-				? newOpportunityForm.winProbabilityDocumentBase64 
+			const winProbabilityDoc = newOpportunityForm.winProbabilityDocumentBase64
+				? newOpportunityForm.winProbabilityDocumentBase64
 				: newOpportunityForm.winProbabilityDocument?.name || undefined;
-			
-			const supportingDoc = newOpportunityForm.supportingDocumentBase64 
-				? newOpportunityForm.supportingDocumentBase64 
+
+			const supportingDoc = newOpportunityForm.supportingDocumentBase64
+				? newOpportunityForm.supportingDocumentBase64
 				: newOpportunityForm.supportingDocument?.name || undefined;
 
 			// Ensure current user is always included in assignedTo
@@ -290,19 +298,19 @@ export default function CreateOpportunityPage() {
 				winProbabilityDocument: winProbabilityDoc,
 				bidCurrency: newOpportunityForm.bidCurrency.trim(),
 				fundAgency: newOpportunityForm.fundAgency?.trim() || undefined,
-				urgency: newOpportunityForm.urgency || 'medium',
+				urgency: newOpportunityForm.urgency || "not_urgent",
 				supportingDocument: supportingDoc,
 				comment: newOpportunityForm.comment?.trim() || undefined,
 				year: newOpportunityForm.year.trim(),
-				status: newOpportunityForm.status || 'open',
-				decision: newOpportunityForm.decision || 'pending',
+				status: newOpportunityForm.status || "open",
+				decision: newOpportunityForm.decision || "submitted",
 				value: Number(newOpportunityForm.value) || 0,
 				expectedCloseDate: newOpportunityForm.expectedCloseDate?.trim() || undefined,
 				assignedTo: assignedToArray.length > 0 ? assignedToArray.join(",") : undefined,
 			});
 
 			toast.success(response?.message || "Opportunity created successfully");
-			
+
 			// Navigate back to opportunities list
 			navigate("/projects/opportunities");
 		} catch (error: any) {
@@ -348,11 +356,15 @@ export default function CreateOpportunityPage() {
 										disabled={isLoadingDepartments}
 									>
 										<SelectTrigger>
-											<SelectValue placeholder={isLoadingDepartments ? "Loading departments..." : "Select department"} />
+											<SelectValue
+												placeholder={isLoadingDepartments ? "Loading departments..." : "Select department"}
+											/>
 										</SelectTrigger>
 										<SelectContent>
 											{departments.length === 0 && !isLoadingDepartments ? (
-												<SelectItem value="__no_departments__" disabled>No departments available</SelectItem>
+												<SelectItem value="__no_departments__" disabled>
+													No departments available
+												</SelectItem>
 											) : (
 												departments.map((dept) => (
 													<SelectItem key={dept.id} value={dept.name}>
@@ -365,24 +377,12 @@ export default function CreateOpportunityPage() {
 								</div>
 								<div className="space-y-2">
 									<Label htmlFor="country">Country</Label>
-									<Select
+									<CountrySelect
+										id="country"
 										value={newOpportunityForm.country}
 										onValueChange={(value) => handleFormChange("country", value)}
-									>
-										<SelectTrigger>
-											<SelectValue placeholder="Select country" />
-										</SelectTrigger>
-										<SelectContent>
-											<SelectItem value="United States">United States</SelectItem>
-											<SelectItem value="United Kingdom">United Kingdom</SelectItem>
-											<SelectItem value="Canada">Canada</SelectItem>
-											<SelectItem value="Australia">Australia</SelectItem>
-											<SelectItem value="Germany">Germany</SelectItem>
-											<SelectItem value="France">France</SelectItem>
-											<SelectItem value="Japan">Japan</SelectItem>
-											<SelectItem value="Singapore">Singapore</SelectItem>
-										</SelectContent>
-									</Select>
+										placeholder="Select country"
+									/>
 								</div>
 								<div className="space-y-2">
 									<Label htmlFor="name">Name</Label>
@@ -502,7 +502,7 @@ export default function CreateOpportunityPage() {
 													winProbabilityDocumentBase64: undefined,
 												}));
 												const input = document.getElementById("winProbabilityDocument") as HTMLInputElement;
-												if (input) input.value = '';
+												if (input) input.value = "";
 											}}
 										>
 											<Icon icon="solar:trash-bin-trash-bold-duotone" className="h-4 w-4" />
@@ -567,23 +567,6 @@ export default function CreateOpportunityPage() {
 							<h3 className="text-lg font-medium">Additional Information</h3>
 							<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 								<div className="space-y-2">
-									<Label htmlFor="urgency">Urgency</Label>
-									<Select
-										value={newOpportunityForm.urgency}
-										onValueChange={(value) => handleFormChange("urgency", value)}
-									>
-										<SelectTrigger>
-											<SelectValue placeholder="Select urgency level" />
-										</SelectTrigger>
-										<SelectContent>
-											<SelectItem value="low">Low</SelectItem>
-											<SelectItem value="medium">Medium</SelectItem>
-											<SelectItem value="high">High</SelectItem>
-											<SelectItem value="critical">Critical</SelectItem>
-										</SelectContent>
-									</Select>
-								</div>
-								<div className="space-y-2">
 									<Label htmlFor="year">Year</Label>
 									<Input
 										id="year"
@@ -625,7 +608,7 @@ export default function CreateOpportunityPage() {
 														supportingDocumentBase64: undefined,
 													}));
 													const input = document.getElementById("supportingDocument") as HTMLInputElement;
-													if (input) input.value = '';
+													if (input) input.value = "";
 												}}
 											>
 												<Icon icon="solar:trash-bin-trash-bold-duotone" className="h-4 w-4" />
@@ -660,25 +643,25 @@ export default function CreateOpportunityPage() {
 							</div>
 						</div>
 
-						{/* Status & Decision */}
+						{/* Urgency & Decision */}
 						<div className="space-y-4">
-							<h3 className="text-lg font-medium">Status & Decision</h3>
+							<h3 className="text-lg font-medium">Urgency & Decision</h3>
 							<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 								<div className="space-y-2">
-									<Label htmlFor="status">Status</Label>
+									<Label htmlFor="urgency">Urgency</Label>
 									<Select
-										value={newOpportunityForm.status}
-										onValueChange={(value) => handleFormChange("status", value)}
+										value={newOpportunityForm.urgency}
+										onValueChange={(value) => handleFormChange("urgency", value)}
 									>
 										<SelectTrigger>
-											<SelectValue placeholder="Select status" />
+											<SelectValue placeholder="Select urgency" />
 										</SelectTrigger>
 										<SelectContent>
-											<SelectItem value="open">Open</SelectItem>
-											<SelectItem value="qualified">Qualified</SelectItem>
-											<SelectItem value="proposal">Proposal</SelectItem>
-											<SelectItem value="won">Won</SelectItem>
-											<SelectItem value="lost">Lost</SelectItem>
+											{OPPORTUNITY_URGENCY_LEVELS.map((item) => (
+												<SelectItem key={item.value} value={item.value}>
+													{item.label}
+												</SelectItem>
+											))}
 										</SelectContent>
 									</Select>
 								</div>
@@ -692,11 +675,11 @@ export default function CreateOpportunityPage() {
 											<SelectValue placeholder="Select decision" />
 										</SelectTrigger>
 										<SelectContent>
-											<SelectItem value="pending">Pending</SelectItem>
-											<SelectItem value="approved">Approved</SelectItem>
-											<SelectItem value="rejected">Rejected</SelectItem>
-											<SelectItem value="under_review">Under Review</SelectItem>
-											<SelectItem value="cancelled">Cancelled</SelectItem>
+											{OPPORTUNITY_DECISIONS.map((item) => (
+												<SelectItem key={item.value} value={item.value}>
+													{item.label}
+												</SelectItem>
+											))}
 										</SelectContent>
 									</Select>
 								</div>
@@ -747,13 +730,15 @@ export default function CreateOpportunityPage() {
 															isDisabled
 																? "bg-primary/10 border border-primary opacity-75 cursor-not-allowed"
 																: isSelected
-																? "bg-primary/10 border border-primary cursor-pointer"
-																: "hover:bg-muted border border-transparent cursor-pointer"
+																	? "bg-primary/10 border border-primary cursor-pointer"
+																	: "hover:bg-muted border border-transparent cursor-pointer"
 														}`}
 														onClick={() => {
 															// Prevent unchecking current user
 															if (isDisabled) {
-																toast.info("You cannot remove yourself from the assignment. You are the creator of this opportunity.");
+																toast.info(
+																	"You cannot remove yourself from the assignment. You are the creator of this opportunity.",
+																);
 																return;
 															}
 															const currentAssigned = [...newOpportunityForm.assignedTo];
@@ -780,13 +765,9 @@ export default function CreateOpportunityPage() {
 														<div className="flex-1">
 															<p className="text-sm font-medium">
 																{staff.firstName} {staff.lastName}
-																{isCurrentUser && (
-																	<span className="ml-2 text-xs text-muted-foreground">(You)</span>
-																)}
+																{isCurrentUser && <span className="ml-2 text-xs text-muted-foreground">(You)</span>}
 															</p>
-															{staff.position && (
-																<p className="text-xs text-muted-foreground">{staff.position}</p>
-															)}
+															{staff.position && <p className="text-xs text-muted-foreground">{staff.position}</p>}
 														</div>
 													</div>
 												);
@@ -795,7 +776,8 @@ export default function CreateOpportunityPage() {
 									</div>
 									{newOpportunityForm.assignedTo.length > 0 && (
 										<p className="text-xs text-muted-foreground mt-2">
-											{newOpportunityForm.assignedTo.length} staff member{newOpportunityForm.assignedTo.length !== 1 ? "s" : ""} selected
+											{newOpportunityForm.assignedTo.length} staff member
+											{newOpportunityForm.assignedTo.length !== 1 ? "s" : ""} selected
 										</p>
 									)}
 								</div>
@@ -827,5 +809,3 @@ export default function CreateOpportunityPage() {
 		</div>
 	);
 }
-
-

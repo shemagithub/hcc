@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/ui/card";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
@@ -10,84 +10,113 @@ import { Separator } from "@/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/tabs";
 import { toast } from "sonner";
 import leaveRequestService, { type LeaveRequest } from "@/api/services/leaveRequestService";
+import { usePortalBasePath, portalPath } from "@/hooks/use-portal-base-path";
+import { useStaffInfo } from "@/store/staffStore";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/ui/dialog";
+import { Textarea } from "@/ui/textarea";
+import {
+	canManageLeaveStaff,
+	getLeaveStatusLabel,
+	getLeaveStatusVariant,
+	getLeaveTypeLabel,
+} from "@/utils/leave-utils";
 
 export default function EmployeeLeaveDetailPage() {
 	const navigate = useNavigate();
+	const portalBase = usePortalBasePath();
+	const staff = useStaffInfo();
+	const isManager = canManageLeaveStaff(staff);
 	const { id } = useParams<{ id: string }>();
 	const [request, setRequest] = useState<LeaveRequest | null>(null);
 	const [isLoading, setIsLoading] = useState(true);
+	const [actionLoading, setActionLoading] = useState(false);
+	const [rejectOpen, setRejectOpen] = useState(false);
+	const [rejectReason, setRejectReason] = useState("");
 
-	useEffect(() => {
-		if (id) {
-			loadRequest();
-		}
-	}, [id]);
+	const leaveListPath = portalPath(portalBase, "/leave");
+	const managePath = portalPath(portalBase, "/leave/manage");
 
-	const loadRequest = async () => {
+	const loadRequest = useCallback(async () => {
+		if (!id) return;
 		try {
 			setIsLoading(true);
-			console.log("Loading leave request with ID:", id);
-			const response = await leaveRequestService.getLeaveRequestById(id!);
-			console.log("Leave request response:", response);
-			if (response && response.success && response.data) {
+			const response = await leaveRequestService.getLeaveRequestById(id);
+			if (response?.success && response.data) {
 				setRequest(response.data);
 			} else {
-				console.warn("Leave request not found in response:", response);
 				toast.error("Leave request not found");
-				setTimeout(() => navigate("/employee/leave"), 2000);
+				setTimeout(() => navigate(leaveListPath), 2000);
 			}
 		} catch (error: any) {
 			console.error("Error loading leave request:", error);
-			console.error("Error details:", {
-				message: error.message,
-				response: error.response,
-				data: error.response?.data
-			});
-			if (error.response?.status === 404) {
-				toast.error("Leave request not found. It may have been deleted.");
-			} else {
-				toast.error(error.message || "Failed to load leave request");
-			}
-			setTimeout(() => navigate("/employee/leave"), 2000);
+			toast.error(
+				error.response?.status === 404 ? "Leave request not found" : error.message || "Failed to load leave request",
+			);
+			setTimeout(() => navigate(leaveListPath), 2000);
 		} finally {
 			setIsLoading(false);
 		}
+	}, [id, leaveListPath, navigate]);
+
+	useEffect(() => {
+		loadRequest();
+	}, [loadRequest]);
+
+	const requestId = request?.dbId || request?.id;
+	const isOwner = request && staff && (request.staffId === staff.id || request.staffId === staff.dbId);
+	const canApprove = isManager && request?.status === "pending";
+	const canCancel = isOwner && request?.status === "pending";
+
+	const handleApprove = async () => {
+		if (!requestId) return;
+		try {
+			setActionLoading(true);
+			const response = await leaveRequestService.approveLeaveRequest(requestId);
+			if (response.success) {
+				toast.success("Leave request approved");
+				loadRequest();
+			}
+		} catch (error: any) {
+			toast.error(error.message || "Failed to approve leave request");
+		} finally {
+			setActionLoading(false);
+		}
 	};
 
-	const getTypeLabel = (type: string) => {
-		const typeMap: { [key: string]: string } = {
-			annual: "Annual Leave",
-			sick: "Sick Leave",
-			personal: "Personal Leave",
-			maternity: "Maternity Leave",
-			paternity: "Paternity Leave",
-			unpaid: "Unpaid Leave",
-			other: "Other"
-		};
-		return typeMap[type] || type;
+	const handleReject = async () => {
+		if (!requestId || !rejectReason.trim()) {
+			toast.error("Please provide a rejection reason");
+			return;
+		}
+		try {
+			setActionLoading(true);
+			const response = await leaveRequestService.rejectLeaveRequest(requestId, rejectReason.trim());
+			if (response.success) {
+				toast.success("Leave request rejected");
+				setRejectOpen(false);
+				setRejectReason("");
+				loadRequest();
+			}
+		} catch (error: any) {
+			toast.error(error.message || "Failed to reject leave request");
+		} finally {
+			setActionLoading(false);
+		}
 	};
 
-	const getStatusLabel = (status: string) => {
-		const statusMap: { [key: string]: string } = {
-			pending: "Pending",
-			approved: "Approved",
-			rejected: "Rejected",
-			cancelled: "Cancelled"
-		};
-		return statusMap[status] || status;
-	};
-
-	const getStatusVariant = (status: string) => {
-		switch (status) {
-			case 'approved':
-				return 'success';
-			case 'rejected':
-			case 'cancelled':
-				return 'destructive';
-			case 'pending':
-				return 'secondary';
-			default:
-				return 'secondary';
+	const handleCancel = async () => {
+		if (!requestId) return;
+		try {
+			setActionLoading(true);
+			const response = await leaveRequestService.updateLeaveRequest(requestId, { status: "cancelled" });
+			if (response.success) {
+				toast.success("Leave request cancelled");
+				loadRequest();
+			}
+		} catch (error: any) {
+			toast.error(error.message || "Failed to cancel leave request");
+		} finally {
+			setActionLoading(false);
 		}
 	};
 
@@ -99,7 +128,7 @@ export default function EmployeeLeaveDetailPage() {
 						<h1 className="text-3xl font-bold">Leave Request Details</h1>
 						<Text className="text-gray-600 mt-1">Loading leave request information...</Text>
 					</div>
-					<Button variant="outline" onClick={() => navigate("/employee/leave")}>
+					<Button variant="outline" onClick={() => navigate(leaveListPath)}>
 						<Icon icon="solar:arrow-left-bold-duotone" size={16} className="mr-2" />
 						Back to Leave
 					</Button>
@@ -124,7 +153,7 @@ export default function EmployeeLeaveDetailPage() {
 						<h1 className="text-3xl font-bold">Leave Request Details</h1>
 						<Text className="text-gray-600 mt-1">Leave request not found</Text>
 					</div>
-					<Button variant="outline" onClick={() => navigate("/employee/leave")}>
+					<Button variant="outline" onClick={() => navigate(leaveListPath)}>
 						<Icon icon="solar:arrow-left-bold-duotone" size={16} className="mr-2" />
 						Back to Leave
 					</Button>
@@ -135,27 +164,51 @@ export default function EmployeeLeaveDetailPage() {
 
 	return (
 		<div className="space-y-6">
-			{/* Header */}
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold">Leave Request: {request.id}</h1>
-					<Text className="text-gray-600 mt-1">Leave ID: {request.id}</Text>
+					<Text className="text-gray-600 mt-1">
+						{request.staffName ? `Submitted by ${request.staffName}` : `Leave ID: ${request.id}`}
+					</Text>
 				</div>
-				<Button variant="outline" onClick={() => navigate("/employee/leave")}>
-					<Icon icon="solar:arrow-left-bold-duotone" size={16} className="mr-2" />
-					Back to Leave
-				</Button>
+				<div className="flex items-center gap-2">
+					{canApprove && (
+						<>
+							<Button onClick={handleApprove} disabled={actionLoading}>
+								<Icon icon="solar:check-circle-bold-duotone" size={16} className="mr-2" />
+								Approve
+							</Button>
+							<Button variant="destructive" onClick={() => setRejectOpen(true)} disabled={actionLoading}>
+								<Icon icon="solar:close-circle-bold-duotone" size={16} className="mr-2" />
+								Reject
+							</Button>
+						</>
+					)}
+					{canCancel && (
+						<Button variant="outline" onClick={handleCancel} disabled={actionLoading}>
+							Cancel Request
+						</Button>
+					)}
+					{isManager && (
+						<Button variant="outline" onClick={() => navigate(managePath)}>
+							Manage All
+						</Button>
+					)}
+					<Button variant="outline" onClick={() => navigate(leaveListPath)}>
+						<Icon icon="solar:arrow-left-bold-duotone" size={16} className="mr-2" />
+						Back
+					</Button>
+				</div>
 			</div>
 
-			{/* Request Overview Cards */}
 			<div className="grid grid-cols-1 md:grid-cols-4 gap-4">
 				<Card>
 					<CardHeader className="pb-2">
 						<CardTitle className="text-sm font-medium">Status</CardTitle>
 					</CardHeader>
 					<CardContent>
-						<Badge variant={getStatusVariant(request.status)} className="text-sm">
-							{getStatusLabel(request.status)}
+						<Badge variant={getLeaveStatusVariant(request.status)} className="text-sm">
+							{getLeaveStatusLabel(request.status)}
 						</Badge>
 					</CardContent>
 				</Card>
@@ -164,9 +217,7 @@ export default function EmployeeLeaveDetailPage() {
 						<CardTitle className="text-sm font-medium">Leave Type</CardTitle>
 					</CardHeader>
 					<CardContent>
-						<div className="text-sm font-medium">
-							{getTypeLabel(request.leaveType)}
-						</div>
+						<div className="text-sm font-medium">{getLeaveTypeLabel(request.leaveType)}</div>
 					</CardContent>
 				</Card>
 				<Card>
@@ -174,9 +225,7 @@ export default function EmployeeLeaveDetailPage() {
 						<CardTitle className="text-sm font-medium">Total Days</CardTitle>
 					</CardHeader>
 					<CardContent>
-						<div className="text-sm font-medium">
-							{request.totalDays} days
-						</div>
+						<div className="text-sm font-medium">{request.totalDays} days</div>
 					</CardContent>
 				</Card>
 				<Card>
@@ -191,7 +240,6 @@ export default function EmployeeLeaveDetailPage() {
 				</Card>
 			</div>
 
-			{/* Main Content */}
 			<Tabs defaultValue="overview" className="w-full">
 				<TabsList>
 					<TabsTrigger value="overview">Overview</TabsTrigger>
@@ -199,7 +247,6 @@ export default function EmployeeLeaveDetailPage() {
 					<TabsTrigger value="approval">Approval Info</TabsTrigger>
 				</TabsList>
 
-				{/* Overview Tab */}
 				<TabsContent value="overview" className="space-y-4">
 					<Card>
 						<CardHeader>
@@ -217,15 +264,13 @@ export default function EmployeeLeaveDetailPage() {
 								<div>
 									<Label className="text-sm font-medium text-muted-foreground">Status</Label>
 									<div className="mt-1">
-										<Badge variant={getStatusVariant(request.status)}>
-											{getStatusLabel(request.status)}
-										</Badge>
+										<Badge variant={getLeaveStatusVariant(request.status)}>{getLeaveStatusLabel(request.status)}</Badge>
 									</div>
 								</div>
 								<div>
 									<Label className="text-sm font-medium text-muted-foreground">Leave Type</Label>
 									<div className="mt-1">
-										<Text className="font-medium">{getTypeLabel(request.leaveType)}</Text>
+										<Text className="font-medium">{getLeaveTypeLabel(request.leaveType)}</Text>
 									</div>
 								</div>
 								<div>
@@ -270,7 +315,6 @@ export default function EmployeeLeaveDetailPage() {
 					</Card>
 				</TabsContent>
 
-				{/* Details Tab */}
 				<TabsContent value="details" className="space-y-4">
 					<Card>
 						<CardHeader>
@@ -296,28 +340,10 @@ export default function EmployeeLeaveDetailPage() {
 									</div>
 								</>
 							)}
-
-							{request.attachments && request.attachments.length > 0 && (
-								<>
-									<Separator />
-									<div>
-										<Label className="text-sm font-medium text-muted-foreground">Attachments</Label>
-										<div className="mt-2 space-y-2">
-											{request.attachments.map((attachment, index) => (
-												<div key={index} className="flex items-center gap-2 p-2 bg-muted rounded">
-													<Icon icon="solar:file-text-bold-duotone" className="h-5 w-5" />
-													<Text className="text-sm">{attachment}</Text>
-												</div>
-											))}
-										</div>
-									</div>
-								</>
-							)}
 						</CardContent>
 					</Card>
 				</TabsContent>
 
-				{/* Approval Info Tab */}
 				<TabsContent value="approval" className="space-y-4">
 					<Card>
 						<CardHeader>
@@ -326,30 +352,14 @@ export default function EmployeeLeaveDetailPage() {
 						</CardHeader>
 						<CardContent className="space-y-6">
 							<div className="space-y-4">
-								<div className="flex items-start gap-4">
-									<div className="flex-shrink-0 w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
-										<Icon icon="solar:document-text-bold-duotone" className="h-5 w-5 text-blue-600" />
-									</div>
-									<div className="flex-1">
-										<Text className="font-medium">Status</Text>
-										<div className="mt-1">
-											<Badge variant={getStatusVariant(request.status)}>
-												{getStatusLabel(request.status)}
-											</Badge>
-										</div>
-									</div>
-								</div>
-
 								{request.approvedByName && (
 									<div className="flex items-start gap-4">
 										<div className="flex-shrink-0 w-10 h-10 rounded-full bg-green-100 flex items-center justify-center">
 											<Icon icon="solar:user-check-bold-duotone" className="h-5 w-5 text-green-600" />
 										</div>
 										<div className="flex-1">
-											<Text className="font-medium">Approved By</Text>
-											<Text className="text-sm text-muted-foreground">
-												{request.approvedByName}
-											</Text>
+											<Text className="font-medium">Reviewed By</Text>
+											<Text className="text-sm text-muted-foreground">{request.approvedByName}</Text>
 										</div>
 									</div>
 								)}
@@ -360,14 +370,9 @@ export default function EmployeeLeaveDetailPage() {
 											<Icon icon="solar:calendar-check-bold-duotone" className="h-5 w-5 text-green-600" />
 										</div>
 										<div className="flex-1">
-											<Text className="font-medium">Approval Date</Text>
+											<Text className="font-medium">Review Date</Text>
 											<Text className="text-sm text-muted-foreground">
-												{new Date(request.approvalDate).toLocaleDateString('en-US', {
-													weekday: 'long',
-													year: 'numeric',
-													month: 'long',
-													day: 'numeric'
-												})}
+												{new Date(request.approvalDate).toLocaleDateString()}
 											</Text>
 										</div>
 									</div>
@@ -386,37 +391,38 @@ export default function EmployeeLeaveDetailPage() {
 										</div>
 									</div>
 								)}
-
-								<div className="flex items-start gap-4">
-									<div className="flex-shrink-0 w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center">
-										<Icon icon="solar:calendar-bold-duotone" className="h-5 w-5 text-gray-600" />
-									</div>
-									<div className="flex-1">
-										<Text className="font-medium">Created At</Text>
-										<Text className="text-sm text-muted-foreground">
-											{request.createdAt ? new Date(request.createdAt).toLocaleString() : "Not available"}
-										</Text>
-									</div>
-								</div>
-
-								{request.updatedAt && (
-									<div className="flex items-start gap-4">
-										<div className="flex-shrink-0 w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center">
-											<Icon icon="solar:refresh-bold-duotone" className="h-5 w-5 text-gray-600" />
-										</div>
-										<div className="flex-1">
-											<Text className="font-medium">Last Updated</Text>
-											<Text className="text-sm text-muted-foreground">
-												{new Date(request.updatedAt).toLocaleString()}
-											</Text>
-										</div>
-									</div>
-								)}
 							</div>
 						</CardContent>
 					</Card>
 				</TabsContent>
 			</Tabs>
+
+			<Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>Reject Leave Request</DialogTitle>
+						<DialogDescription>Provide a reason for rejecting this leave request.</DialogDescription>
+					</DialogHeader>
+					<div className="space-y-2">
+						<Label htmlFor="rejectReason">Rejection Reason *</Label>
+						<Textarea
+							id="rejectReason"
+							value={rejectReason}
+							onChange={(e) => setRejectReason(e.target.value)}
+							placeholder="Explain why this leave request is being rejected"
+							rows={4}
+						/>
+					</div>
+					<DialogFooter>
+						<Button variant="outline" onClick={() => setRejectOpen(false)}>
+							Cancel
+						</Button>
+						<Button variant="destructive" onClick={handleReject} disabled={actionLoading}>
+							Reject Request
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
 		</div>
 	);
 }

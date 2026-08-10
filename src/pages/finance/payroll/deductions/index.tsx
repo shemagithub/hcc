@@ -105,9 +105,7 @@ export default function DeductionsPage() {
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Payroll Deductions</h1>
-					<Text className="text-gray-600 mt-1">
-						Manage salary deductions and benefits
-					</Text>
+					<Text className="text-gray-600 mt-1">Manage salary deductions and benefits</Text>
 				</div>
 				<Button onClick={() => navigate("/finance/payroll/deductions/add")}>
 					<Icon icon="solar:minus-circle-bold-duotone" size={18} className="mr-2" />
@@ -136,9 +134,7 @@ export default function DeductionsPage() {
 						<Icon icon="solar:receipt-bold-duotone" size={20} className="text-blue-600" />
 					</CardHeader>
 					<CardContent>
-						<div className="text-2xl font-bold text-blue-600">
-							{formatCurrency(stats.byType?.tax?.amount || 0)}
-						</div>
+						<div className="text-2xl font-bold text-blue-600">{formatCurrency(stats.byType?.tax?.amount || 0)}</div>
 						<Text variant="body2" className="text-blue-600">
 							Income tax
 						</Text>
@@ -183,20 +179,28 @@ export default function DeductionsPage() {
 							value={filters.search}
 							onChange={(e) => setFilters({ ...filters, search: e.target.value })}
 						/>
-						<Select value={filters.staffId || "all"} onValueChange={(value) => setFilters({ ...filters, staffId: value === "all" ? "" : value })}>
+						<Select
+							value={filters.staffId || "all"}
+							onValueChange={(value) => setFilters({ ...filters, staffId: value === "all" ? "" : value })}
+						>
 							<SelectTrigger>
 								<SelectValue placeholder="All Staff" />
 							</SelectTrigger>
 							<SelectContent>
 								<SelectItem value="all">All Staff</SelectItem>
-								{staff.map((s) => (
-									<SelectItem key={s.id} value={s.id?.toString() || ""}>
-										{s.firstName} {s.lastName}
-									</SelectItem>
-								))}
+								{staff
+									.filter((member) => member.id)
+									.map((member) => (
+										<SelectItem key={member.id} value={String(member.id)}>
+											{member.firstName} {member.lastName}
+										</SelectItem>
+									))}
 							</SelectContent>
 						</Select>
-						<Select value={filters.deductionType || "all"} onValueChange={(value) => setFilters({ ...filters, deductionType: value === "all" ? "" : value })}>
+						<Select
+							value={filters.deductionType || "all"}
+							onValueChange={(value) => setFilters({ ...filters, deductionType: value === "all" ? "" : value })}
+						>
 							<SelectTrigger>
 								<SelectValue placeholder="All Types" />
 							</SelectTrigger>
@@ -209,7 +213,10 @@ export default function DeductionsPage() {
 								<SelectItem value="other">Other</SelectItem>
 							</SelectContent>
 						</Select>
-						<Select value={filters.status || "all"} onValueChange={(value) => setFilters({ ...filters, status: value === "all" ? "" : value })}>
+						<Select
+							value={filters.status || "all"}
+							onValueChange={(value) => setFilters({ ...filters, status: value === "all" ? "" : value })}
+						>
 							<SelectTrigger>
 								<SelectValue placeholder="All Statuses" />
 							</SelectTrigger>
@@ -264,16 +271,12 @@ export default function DeductionsPage() {
 										</TableCell>
 										<TableCell className="font-medium">{deduction.name}</TableCell>
 										<TableCell>
-											<Badge variant={getTypeColor(deduction.deductionType) as any}>
-												{deduction.deductionType}
-											</Badge>
+											<Badge variant={getTypeColor(deduction.deductionType) as any}>{deduction.deductionType}</Badge>
 										</TableCell>
 										<TableCell className="font-semibold text-red-600">{formatCurrency(deduction.amount)}</TableCell>
 										<TableCell>{deduction.percentage ? `${deduction.percentage}%` : "N/A"}</TableCell>
 										<TableCell>
-											<Badge variant={getStatusColor(deduction.status) as any}>
-												{deduction.status}
-											</Badge>
+											<Badge variant={getStatusColor(deduction.status) as any}>{deduction.status}</Badge>
 										</TableCell>
 										<TableCell>
 											<Button variant="outline" size="sm">

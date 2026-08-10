@@ -12,6 +12,8 @@ import taskService, { type CreateTaskRequest } from "@/api/services/taskService"
 import projectService, { type Project } from "@/api/services/projectService";
 import staffService, { type StaffUser } from "@/api/services/staffService";
 
+const UNASSIGNED_ASSIGNEE = "unassigned";
+
 export default function AddTaskPage() {
 	const { id } = useParams<{ id: string }>();
 	const navigate = useNavigate();
@@ -19,7 +21,7 @@ export default function AddTaskPage() {
 	const [staffMembers, setStaffMembers] = useState<StaffUser[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [isSubmitting, setIsSubmitting] = useState(false);
-	
+
 	const [formData, setFormData] = useState<CreateTaskRequest>({
 		title: "",
 		description: "",
@@ -43,14 +45,14 @@ export default function AddTaskPage() {
 	const loadData = async () => {
 		try {
 			setIsLoading(true);
-			
+
 			// Load project
 			if (id) {
 				const projectResponse = await projectService.getProjectById(id);
 				if (projectResponse.success && projectResponse.data) {
 					const projectData = projectResponse.data;
 					setProject(projectData);
-					setFormData(prev => ({
+					setFormData((prev) => ({
 						...prev,
 						projectId: projectData.dbId || parseInt(projectData.id || "0"),
 					}));
@@ -72,7 +74,7 @@ export default function AddTaskPage() {
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
-		
+
 		if (!formData.title || !formData.dueDate) {
 			toast.error("Title and due date are required");
 			return;
@@ -86,10 +88,10 @@ export default function AddTaskPage() {
 		try {
 			setIsSubmitting(true);
 			const response = await taskService.createTask(formData);
-			
+
 			if (response.success) {
 				toast.success("Task created successfully");
-				window.dispatchEvent(new Event('taskCreated'));
+				window.dispatchEvent(new Event("taskCreated"));
 				navigate(`/department-director/implementation/${id}?tab=tasks`);
 			} else {
 				toast.error(response.message || "Failed to create task");
@@ -117,14 +119,9 @@ export default function AddTaskPage() {
 					<div className="flex items-center justify-between">
 						<div>
 							<CardTitle>Add New Task</CardTitle>
-							<CardDescription>
-								Create a new task for {project?.name || "this project"}
-							</CardDescription>
+							<CardDescription>Create a new task for {project?.name || "this project"}</CardDescription>
 						</div>
-						<Button
-							variant="ghost"
-							onClick={() => navigate(`/department-director/implementation/${id}`)}
-						>
+						<Button variant="ghost" onClick={() => navigate(`/department-director/implementation/${id}`)}>
 							<Icon icon="solar:arrow-left-bold-duotone" size={16} className="mr-2" />
 							Back
 						</Button>
@@ -175,19 +172,29 @@ export default function AddTaskPage() {
 							<div className="space-y-2">
 								<Label htmlFor="assignee">Assignee</Label>
 								<Select
-									value={formData.assigneeId?.toString() || ""}
-									onValueChange={(value) => setFormData({ ...formData, assigneeId: parseInt(value) })}
+									value={formData.assigneeId != null ? String(formData.assigneeId) : UNASSIGNED_ASSIGNEE}
+									onValueChange={(value) =>
+										setFormData({
+											...formData,
+											assigneeId: value === UNASSIGNED_ASSIGNEE ? undefined : parseInt(value, 10),
+										})
+									}
 								>
 									<SelectTrigger>
 										<SelectValue placeholder="Select assignee" />
 									</SelectTrigger>
 									<SelectContent>
-										<SelectItem value="">Unassigned</SelectItem>
-										{staffMembers.map((staff) => (
-											<SelectItem key={staff.id || staff.dbId} value={(staff.id || staff.dbId || "").toString()}>
-												{staff.firstName} {staff.lastName} ({staff.role})
-											</SelectItem>
-										))}
+										<SelectItem value={UNASSIGNED_ASSIGNEE}>Unassigned</SelectItem>
+										{staffMembers
+											.filter((member) => member.id || member.dbId)
+											.map((member) => {
+												const memberId = String(member.id || member.dbId);
+												return (
+													<SelectItem key={memberId} value={memberId}>
+														{member.firstName} {member.lastName} ({member.role})
+													</SelectItem>
+												);
+											})}
 									</SelectContent>
 								</Select>
 							</div>
@@ -252,7 +259,9 @@ export default function AddTaskPage() {
 									type="number"
 									min="0"
 									value={formData.estimatedHours || ""}
-									onChange={(e) => setFormData({ ...formData, estimatedHours: parseFloat(e.target.value) || undefined })}
+									onChange={(e) =>
+										setFormData({ ...formData, estimatedHours: parseFloat(e.target.value) || undefined })
+									}
 								/>
 							</div>
 							<div className="space-y-2">

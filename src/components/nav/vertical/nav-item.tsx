@@ -8,6 +8,7 @@ import { cn } from "@/utils";
 import { NavItemRenderer } from "../components";
 import { navItemClasses, navItemStyles } from "../styles";
 import type { NavItemProps } from "../types";
+import { translateNavLabel } from "../translate-nav-label";
 
 export function NavItem(item: NavItemProps) {
 	const { title, icon, info, caption, open, active, disabled, depth, hasChild } = item;
@@ -23,17 +24,17 @@ export function NavItem(item: NavItemProps) {
 			{/* Texts */}
 			<span style={navItemStyles.texts} className="min-h-[24px]">
 				{/* Title */}
-				<span style={navItemStyles.title}>{t(title)}</span>
+				<span style={navItemStyles.title}>{translateNavLabel(t, title)}</span>
 
 				{/* Caption */}
 				{caption && (
 					<TooltipProvider>
 						<Tooltip>
 							<TooltipTrigger asChild>
-								<span style={navItemStyles.caption}>{t(caption)}</span>
+								<span style={navItemStyles.caption}>{translateNavLabel(t, caption)}</span>
 							</TooltipTrigger>
 							<TooltipContent side="top" align="start">
-								{t(caption)}
+								{translateNavLabel(t, caption)}
 							</TooltipContent>
 						</Tooltip>
 					</TooltipProvider>

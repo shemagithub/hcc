@@ -3,7 +3,7 @@ import { Badge } from "@/ui/badge";
 
 export const financeNavData = [
 	{
-		name: "sys.nav.finance",
+		name: "sys.nav.finance_section",
 		items: [
 			{
 				title: "Dashboard",
@@ -19,6 +19,11 @@ export const financeNavData = [
 				title: "Opportunities",
 				path: "/projects/opportunities",
 				icon: <Icon icon="solar:target-bold-duotone" size="24" />,
+			},
+			{
+				title: "sys.nav.projects.proposal",
+				path: "/projects/proposals",
+				icon: <Icon icon="solar:document-add-bold-duotone" size="24" />,
 			},
 			{
 				title: "sys.nav.collaboration.messenger",
@@ -126,6 +131,11 @@ export const financeNavData = [
 						title: "Budget Analysis",
 						path: "/finance/budget/analysis",
 						icon: <Icon icon="solar:chart-2-bold-duotone" size="20" />,
+					},
+					{
+						title: "Profit/Loss Reports",
+						path: "/finance/budget/profit-loss",
+						icon: <Icon icon="solar:graph-up-bold-duotone" size="20" />,
 					},
 				],
 			},
@@ -300,6 +310,21 @@ export const financeNavData = [
 				title: "sys.nav.brain_ai_assistant",
 				path: "/finance/brain-ai-assistant",
 				icon: <Icon icon="solar:brain-bold-duotone" size="24" />,
+			},
+		],
+	},
+	{
+		name: "sys.nav.requests",
+		items: [
+			{
+				title: "My Leave",
+				path: "/finance/leave",
+				icon: <Icon icon="solar:calendar-bold-duotone" size="24" />,
+			},
+			{
+				title: "Leave Management",
+				path: "/finance/leave/manage",
+				icon: <Icon icon="solar:clipboard-check-bold-duotone" size="24" />,
 			},
 		],
 	},

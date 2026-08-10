@@ -91,7 +91,7 @@ export default function CreatePaymentPage() {
 		}
 	};
 
-	const selectedProject = projects.find(p => p.id === formData.projectId);
+	const selectedProject = projects.find((p) => p.id === formData.projectId);
 
 	return (
 		<div className="space-y-6">
@@ -99,9 +99,7 @@ export default function CreatePaymentPage() {
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Create Vendor Payment</h1>
-					<Text className="text-gray-600 mt-1">
-						Create a new vendor payment record
-					</Text>
+					<Text className="text-gray-600 mt-1">Create a new vendor payment record</Text>
 				</div>
 				<Button variant="outline" onClick={() => navigate("/finance/stakeholders/vendors")}>
 					<Icon icon="solar:arrow-left-bold-duotone" size={18} className="mr-2" />
@@ -135,7 +133,9 @@ export default function CreatePaymentPage() {
 								<Label htmlFor="projectId">Project (Optional)</Label>
 								<Select
 									value={formData.projectId ? formData.projectId.toString() : "all"}
-									onValueChange={(value) => setFormData({ ...formData, projectId: value === "all" ? null : parseInt(value) })}
+									onValueChange={(value) =>
+										setFormData({ ...formData, projectId: value === "all" ? null : parseInt(value) })
+									}
 									disabled={isLoadingProjects}
 								>
 									<SelectTrigger>
@@ -143,11 +143,14 @@ export default function CreatePaymentPage() {
 									</SelectTrigger>
 									<SelectContent>
 										<SelectItem value="all">No Project</SelectItem>
-										{Array.isArray(projects) && projects.map((project) => (
-											<SelectItem key={project.id} value={project.id?.toString() || ""}>
-												{project.name} {project.code ? `(${project.code})` : ""}
-											</SelectItem>
-										))}
+										{Array.isArray(projects) &&
+											projects
+												.filter((project) => project.id != null && project.id !== "")
+												.map((project) => (
+													<SelectItem key={project.id} value={String(project.id)}>
+														{project.name} {project.code ? `(${project.code})` : ""}
+													</SelectItem>
+												))}
 									</SelectContent>
 								</Select>
 							</div>
@@ -262,7 +265,9 @@ export default function CreatePaymentPage() {
 											<Label htmlFor="paymentMethod">Payment Method</Label>
 											<Select
 												value={formData.paymentMethod || "all"}
-												onValueChange={(value) => setFormData({ ...formData, paymentMethod: value === "all" ? null : value as any })}
+												onValueChange={(value) =>
+													setFormData({ ...formData, paymentMethod: value === "all" ? null : (value as any) })
+												}
 											>
 												<SelectTrigger>
 													<SelectValue placeholder="Select payment method" />
@@ -324,46 +329,60 @@ export default function CreatePaymentPage() {
 						</CardHeader>
 						<CardContent className="space-y-4">
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Vendor Name</Text>
+								<Text variant="body2" className="text-gray-600">
+									Vendor Name
+								</Text>
 								<Text className="font-semibold">{formData.vendorName || "Not specified"}</Text>
 							</div>
 
 							{selectedProject && (
 								<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-									<Text variant="body2" className="text-gray-600">Project</Text>
+									<Text variant="body2" className="text-gray-600">
+										Project
+									</Text>
 									<Text className="font-semibold">{selectedProject.name}</Text>
 								</div>
 							)}
 
 							{formData.invoiceNumber && (
 								<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-									<Text variant="body2" className="text-gray-600">Invoice Number</Text>
+									<Text variant="body2" className="text-gray-600">
+										Invoice Number
+									</Text>
 									<Text className="font-semibold">{formData.invoiceNumber}</Text>
 								</div>
 							)}
 
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Due Date</Text>
+								<Text variant="body2" className="text-gray-600">
+									Due Date
+								</Text>
 								<Text className="font-semibold">
 									{formData.dueDate ? new Date(formData.dueDate).toLocaleDateString() : "Not specified"}
 								</Text>
 							</div>
 
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Amount</Text>
+								<Text variant="body2" className="text-gray-600">
+									Amount
+								</Text>
 								<Text className="font-semibold text-red-600 text-xl">
 									{formData.amount > 0 ? formatCurrency(formData.amount) : "Not specified"}
 								</Text>
 							</div>
 
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Status</Text>
-								<Text className="font-semibold capitalize">{formData.status?.replace('_', ' ')}</Text>
+								<Text variant="body2" className="text-gray-600">
+									Status
+								</Text>
+								<Text className="font-semibold capitalize">{formData.status?.replace("_", " ")}</Text>
 							</div>
 
 							{formData.category && (
 								<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-									<Text variant="body2" className="text-gray-600">Category</Text>
+									<Text variant="body2" className="text-gray-600">
+										Category
+									</Text>
 									<Text className="font-semibold">{formData.category}</Text>
 								</div>
 							)}

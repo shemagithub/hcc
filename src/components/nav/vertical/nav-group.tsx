@@ -4,6 +4,7 @@ import useLocale from "@/locales/use-locale";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/ui/collapsible";
 import { cn } from "@/utils";
 import type { NavGroupProps } from "../types";
+import { translateNavLabel } from "../translate-nav-label";
 import { NavList } from "./nav-list";
 
 export function NavGroup({ name, items }: NavGroupProps) {
@@ -54,7 +55,7 @@ function Group({ name, open, onClick }: { name?: string; open: boolean; onClick:
 						"group-hover:text-foreground truncate",
 					)}
 				>
-					{t(name)}
+					{translateNavLabel(t, name)}
 				</span>
 			</button>
 		)

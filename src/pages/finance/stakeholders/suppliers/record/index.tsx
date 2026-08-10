@@ -25,8 +25,8 @@ export default function RecordInvoicePage() {
 		supplierId: null,
 		projectId: null,
 		invoiceNumber: "",
-		invoiceDate: new Date().toISOString().split('T')[0],
-		receivedDate: new Date().toISOString().split('T')[0],
+		invoiceDate: new Date().toISOString().split("T")[0],
+		receivedDate: new Date().toISOString().split("T")[0],
 		dueDate: "",
 		amount: 0,
 		currency: "USD",
@@ -62,7 +62,7 @@ export default function RecordInvoicePage() {
 			const invoiceDate = new Date(formData.invoiceDate);
 			const dueDate = new Date(invoiceDate);
 			dueDate.setDate(dueDate.getDate() + 30);
-			setFormData((prev) => ({ ...prev, dueDate: dueDate.toISOString().split('T')[0] }));
+			setFormData((prev) => ({ ...prev, dueDate: dueDate.toISOString().split("T")[0] }));
 		}
 	}, [formData.invoiceDate]);
 
@@ -89,7 +89,14 @@ export default function RecordInvoicePage() {
 		e.preventDefault();
 
 		// Validation
-		if (!formData.supplierName || !formData.invoiceNumber || !formData.invoiceDate || !formData.receivedDate || !formData.dueDate || !formData.amount) {
+		if (
+			!formData.supplierName ||
+			!formData.invoiceNumber ||
+			!formData.invoiceDate ||
+			!formData.receivedDate ||
+			!formData.dueDate ||
+			!formData.amount
+		) {
 			toast.error("Please fill in all required fields");
 			return;
 		}
@@ -112,7 +119,7 @@ export default function RecordInvoicePage() {
 		}
 	};
 
-	const selectedProject = projects.find(p => p.id === formData.projectId);
+	const selectedProject = projects.find((p) => p.id === formData.projectId);
 
 	return (
 		<div className="space-y-6">
@@ -120,9 +127,7 @@ export default function RecordInvoicePage() {
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Record Supplier Invoice</h1>
-					<Text className="text-gray-600 mt-1">
-						Record a new supplier invoice
-					</Text>
+					<Text className="text-gray-600 mt-1">Record a new supplier invoice</Text>
 				</div>
 				<Button variant="outline" onClick={() => navigate("/finance/stakeholders/suppliers")}>
 					<Icon icon="solar:arrow-left-bold-duotone" size={18} className="mr-2" />
@@ -156,7 +161,9 @@ export default function RecordInvoicePage() {
 								<Label htmlFor="projectId">Project (Optional)</Label>
 								<Select
 									value={formData.projectId ? formData.projectId.toString() : "all"}
-									onValueChange={(value) => setFormData({ ...formData, projectId: value === "all" ? null : parseInt(value) })}
+									onValueChange={(value) =>
+										setFormData({ ...formData, projectId: value === "all" ? null : parseInt(value) })
+									}
 									disabled={isLoadingProjects}
 								>
 									<SelectTrigger>
@@ -164,11 +171,14 @@ export default function RecordInvoicePage() {
 									</SelectTrigger>
 									<SelectContent>
 										<SelectItem value="all">No Project</SelectItem>
-										{Array.isArray(projects) && projects.map((project) => (
-											<SelectItem key={project.id} value={project.id?.toString() || ""}>
-												{project.name} {project.code ? `(${project.code})` : ""}
-											</SelectItem>
-										))}
+										{Array.isArray(projects) &&
+											projects
+												.filter((project) => project.id != null && project.id !== "")
+												.map((project) => (
+													<SelectItem key={project.id} value={String(project.id)}>
+														{project.name} {project.code ? `(${project.code})` : ""}
+													</SelectItem>
+												))}
 									</SelectContent>
 								</Select>
 							</div>
@@ -239,7 +249,9 @@ export default function RecordInvoicePage() {
 										step="0.01"
 										min="0"
 										value={formData.taxAmount || ""}
-										onChange={(e) => setFormData({ ...formData, taxAmount: e.target.value ? parseFloat(e.target.value) : null })}
+										onChange={(e) =>
+											setFormData({ ...formData, taxAmount: e.target.value ? parseFloat(e.target.value) : null })
+										}
 										placeholder="0.00"
 									/>
 								</div>
@@ -328,7 +340,9 @@ export default function RecordInvoicePage() {
 											<Label htmlFor="paymentMethod">Payment Method</Label>
 											<Select
 												value={formData.paymentMethod || "all"}
-												onValueChange={(value) => setFormData({ ...formData, paymentMethod: value === "all" ? null : value as any })}
+												onValueChange={(value) =>
+													setFormData({ ...formData, paymentMethod: value === "all" ? null : (value as any) })
+												}
 											>
 												<SelectTrigger>
 													<SelectValue placeholder="Select payment method" />
@@ -381,61 +395,81 @@ export default function RecordInvoicePage() {
 						</CardHeader>
 						<CardContent className="space-y-4">
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Supplier Name</Text>
+								<Text variant="body2" className="text-gray-600">
+									Supplier Name
+								</Text>
 								<Text className="font-semibold">{formData.supplierName || "Not specified"}</Text>
 							</div>
 
 							{selectedProject && (
 								<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-									<Text variant="body2" className="text-gray-600">Project</Text>
+									<Text variant="body2" className="text-gray-600">
+										Project
+									</Text>
 									<Text className="font-semibold">{selectedProject.name}</Text>
 								</div>
 							)}
 
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Invoice Number</Text>
+								<Text variant="body2" className="text-gray-600">
+									Invoice Number
+								</Text>
 								<Text className="font-semibold">{formData.invoiceNumber || "Not specified"}</Text>
 							</div>
 
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Invoice Date</Text>
+								<Text variant="body2" className="text-gray-600">
+									Invoice Date
+								</Text>
 								<Text className="font-semibold">
 									{formData.invoiceDate ? new Date(formData.invoiceDate).toLocaleDateString() : "Not specified"}
 								</Text>
 							</div>
 
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Due Date</Text>
+								<Text variant="body2" className="text-gray-600">
+									Due Date
+								</Text>
 								<Text className="font-semibold">
 									{formData.dueDate ? new Date(formData.dueDate).toLocaleDateString() : "Not specified"}
 								</Text>
 							</div>
 
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Subtotal</Text>
+								<Text variant="body2" className="text-gray-600">
+									Subtotal
+								</Text>
 								<Text className="font-semibold">{formatCurrency(formData.amount)}</Text>
 							</div>
 
 							{formData.taxAmount && formData.taxAmount > 0 && (
 								<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-									<Text variant="body2" className="text-gray-600">Tax Amount</Text>
+									<Text variant="body2" className="text-gray-600">
+										Tax Amount
+									</Text>
 									<Text className="font-semibold">{formatCurrency(formData.taxAmount)}</Text>
 								</div>
 							)}
 
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2 border-t-2 border-gray-300">
-								<Text variant="body2" className="text-gray-600">Total Amount</Text>
+								<Text variant="body2" className="text-gray-600">
+									Total Amount
+								</Text>
 								<Text className="font-semibold text-red-600 text-xl">{formatCurrency(formData.totalAmount)}</Text>
 							</div>
 
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Status</Text>
+								<Text variant="body2" className="text-gray-600">
+									Status
+								</Text>
 								<Text className="font-semibold capitalize">{formData.status}</Text>
 							</div>
 
 							{formData.category && (
 								<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-									<Text variant="body2" className="text-gray-600">Category</Text>
+									<Text variant="body2" className="text-gray-600">
+										Category
+									</Text>
 									<Text className="font-semibold">{formData.category}</Text>
 								</div>
 							)}

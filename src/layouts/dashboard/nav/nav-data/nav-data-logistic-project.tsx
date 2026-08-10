@@ -13,7 +13,7 @@ export const logisticProjectNavData = [
 		],
 	},
 	{
-		name: "sys.nav.projects",
+		name: "sys.nav.projects_section",
 		items: [
 			{
 				title: "Opportunities",
@@ -28,7 +28,7 @@ export const logisticProjectNavData = [
 		],
 	},
 	{
-		name: "sys.nav.transport",
+		name: "sys.nav.transport_section",
 		items: [
 			{
 				title: "Trips Management",
@@ -83,7 +83,7 @@ export const logisticProjectNavData = [
 		],
 	},
 	{
-		name: "sys.nav.reports",
+		name: "sys.nav.reports_section",
 		items: [
 			{
 				title: "Reports",
@@ -157,7 +157,22 @@ export const logisticProjectNavData = [
 		],
 	},
 	{
-		name: "sys.nav.settings",
+		name: "sys.nav.requests",
+		items: [
+			{
+				title: "My Leave",
+				path: "/logistic-project/leave",
+				icon: <Icon icon="solar:calendar-bold-duotone" size="24" />,
+			},
+			{
+				title: "Leave Management",
+				path: "/logistic-project/leave/manage",
+				icon: <Icon icon="solar:clipboard-check-bold-duotone" size="24" />,
+			},
+		],
+	},
+	{
+		name: "sys.nav.settings_section",
 		items: [
 			{
 				title: "Settings",
@@ -167,4 +182,3 @@ export const logisticProjectNavData = [
 		],
 	},
 ];
-

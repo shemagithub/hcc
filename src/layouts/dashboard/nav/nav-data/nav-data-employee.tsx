@@ -12,7 +12,7 @@ export const employeeNavData = [
 		],
 	},
 	{
-		name: "sys.nav.projects",
+		name: "sys.nav.projects_section",
 		items: [
 			{
 				title: "My Projects",
@@ -55,19 +55,24 @@ export const employeeNavData = [
 		name: "sys.nav.requests",
 		items: [
 			{
+				title: "My Leave",
+				path: "/employee/leave",
+				icon: <Icon icon="solar:calendar-bold-duotone" size="24" />,
+			},
+			{
+				title: "Leave Management",
+				path: "/employee/leave/manage",
+				icon: <Icon icon="solar:clipboard-check-bold-duotone" size="24" />,
+			},
+			{
 				title: "Requests & Expenses",
 				path: "/employee/requests",
 				icon: <Icon icon="solar:hand-money-bold-duotone" size="24" />,
 			},
-			{
-				title: "Leave & Availability",
-				path: "/employee/leave",
-				icon: <Icon icon="solar:calendar-bold-duotone" size="24" />,
-			},
 		],
 	},
 	{
-		name: "sys.nav.collaboration",
+		name: "sys.nav.collaboration_section",
 		items: [
 			{
 				title: "Messenger",

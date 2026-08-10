@@ -18,7 +18,10 @@ export const financeProjectRoutes: RouteObject[] = [
 			{ path: "opportunities", element: Component("/pages/finance-project/opportunities") },
 			{ path: "opportunities/create", element: Component("/pages/projects/opportunities/create") },
 			{ path: "opportunities/:id", element: Component("/pages/projects/opportunities/[id]") },
-			{ path: "opportunities/document-viewer/:fileName", element: Component("/pages/projects/opportunities/document-viewer") },
+			{
+				path: "opportunities/document-viewer/:fileName",
+				element: Component("/pages/projects/opportunities/document-viewer"),
+			},
 			// Assigned Projects
 			{ path: "projects", element: Component("/pages/finance-project/projects") },
 			// Project Budgets
@@ -48,14 +51,29 @@ export const financeProjectRoutes: RouteObject[] = [
 			{ path: "settings", element: Component("/pages/settings/system") },
 			// AI Super Agents
 			{ path: "ai-super-agents", element: Component("/pages/finance-project/ai-super-agents") },
-			{ path: "ai-super-agents/invoice-checker", element: Component("/pages/finance-project/ai-super-agents/invoice-checker") },
-			{ path: "ai-super-agents/proposal-builder", element: Component("/pages/finance-project/ai-super-agents/proposal-builder") },
-			{ path: "ai-super-agents/contract-analyzer", element: Component("/pages/finance-project/ai-super-agents/contract-analyzer") },
-			{ path: "ai-super-agents/project-health", element: Component("/pages/finance-project/ai-super-agents/project-health") },
+			{
+				path: "ai-super-agents/invoice-checker",
+				element: Component("/pages/finance-project/ai-super-agents/invoice-checker"),
+			},
+			{
+				path: "ai-super-agents/proposal-builder",
+				element: Component("/pages/finance-project/ai-super-agents/proposal-builder"),
+			},
+			{
+				path: "ai-super-agents/contract-analyzer",
+				element: Component("/pages/finance-project/ai-super-agents/contract-analyzer"),
+			},
+			{
+				path: "ai-super-agents/project-health",
+				element: Component("/pages/finance-project/ai-super-agents/project-health"),
+			},
 			{ path: "brain-ai-assistant", element: Component("/pages/finance-project/brain-ai-assistant") },
 			// Profile & Settings
+			{ path: "leave", element: Component("/pages/employee/leave") },
+			{ path: "leave/request", element: Component("/pages/employee/leave/request") },
+			{ path: "leave/manage", element: Component("/pages/leave/manage") },
+			{ path: "leave/:id", element: Component("/pages/employee/leave/[id]") },
 			{ path: "profile", element: Component("/pages/management/user/profile") },
 		],
 	},
 ];
-

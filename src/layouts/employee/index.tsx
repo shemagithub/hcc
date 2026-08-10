@@ -1,6 +1,8 @@
-import { Outlet, Navigate } from "react-router";
+import { Navigate } from "react-router";
 import { useStaffInfo } from "@/store/staffStore";
 import { employeeNavData } from "../dashboard/nav/nav-data/nav-data-employee";
+import { usePortalAccess, useRoleAccess } from "@/hooks/use-role-access";
+import { usePortalNavData } from "@/hooks/use-portal-nav-data";
 import { ThemeLayout } from "#/enum";
 import Logo from "@/components/logo";
 import { between, down, useMediaQuery } from "@/hooks";
@@ -12,6 +14,8 @@ import { useEffect, useState } from "react";
 
 export default function EmployeeLayout() {
 	const staff = useStaffInfo();
+	const hasPortalAccess = usePortalAccess("employee");
+	const { isSuperAdmin } = useRoleAccess();
 	const [isLoading, setIsLoading] = useState(true);
 	const isMobile = useMediaQuery(down("md"));
 
@@ -21,8 +25,8 @@ export default function EmployeeLayout() {
 				setIsLoading(false);
 				return;
 			}
-			
-			const storedStaffInfo = localStorage.getItem('staffInfo');
+
+			const storedStaffInfo = localStorage.getItem("staffInfo");
 			if (storedStaffInfo) {
 				try {
 					const parsed = JSON.parse(storedStaffInfo);
@@ -31,10 +35,10 @@ export default function EmployeeLayout() {
 						return;
 					}
 				} catch (e) {
-					console.error('Error parsing staff info:', e);
+					console.error("Error parsing staff info:", e);
 				}
 			}
-			
+
 			setTimeout(() => setIsLoading(false), 1000);
 		};
 
@@ -49,47 +53,28 @@ export default function EmployeeLayout() {
 		);
 	}
 
-	const userRole = staff?.role || (() => {
-		try {
-			const stored = localStorage.getItem('staffInfo');
-			if (stored) {
-				const parsed = JSON.parse(stored);
-				return parsed?.role || '';
+	const userRole =
+		staff?.role ||
+		(() => {
+			try {
+				const stored = localStorage.getItem("staffInfo");
+				if (stored) {
+					const parsed = JSON.parse(stored);
+					return parsed?.role || "";
+				}
+			} catch (e) {
+				console.error("Error reading staff info:", e);
 			}
-		} catch (e) {
-			console.error('Error reading staff info:', e);
-		}
-		return '';
-	})();
+			return "";
+		})();
 
-	const roleLower = (userRole || '').toLowerCase();
-	const controlPanel = (staff?.controlPanel || (staff as any)?.control_panel || '').toLowerCase().trim();
-	
-	const isEmployeeControlPanel = 
-		controlPanel === 'employee' || 
-		controlPanel === 'employees' ||
-		controlPanel.includes('employee');
-	
-	const allowedRoles = [
-		'admin', // Admin role for full staff management access
-		'employee',
-		'staff',
-		'worker',
-		'team member',
-		'field staff',
-		'office staff',
-		'consultant',
-		'specialist',
-		'analyst',
-		'technician',
-		'engineer',
-		'designer'
-	];
-	
-	const hasAccess = isEmployeeControlPanel || allowedRoles.some(role => roleLower.includes(role));
-	
-	if (!hasAccess) {
-		console.log('User role does not match Employee access. Current role:', userRole, 'Control Panel:', controlPanel);
+	if (!hasPortalAccess && !isSuperAdmin) {
+		console.log(
+			"User does not have employee portal access. Role:",
+			userRole,
+			"Portal:",
+			staff?.roleControlPanel || staff?.controlPanel,
+		);
 		return <Navigate to="/dashboard" replace />;
 	}
 
@@ -101,9 +86,10 @@ export default function EmployeeLayout() {
 }
 
 function MobileLayout() {
+	const filteredNavData = usePortalNavData(employeeNavData);
 	return (
 		<>
-			<Header leftSlot={<NavMobileLayout data={employeeNavData} />} />
+			<Header leftSlot={<NavMobileLayout data={filteredNavData} />} />
 			<Main />
 		</>
 	);
@@ -117,10 +103,11 @@ function PcLayout() {
 }
 
 function PcHorizontalLayout() {
+	const filteredNavData = usePortalNavData(employeeNavData);
 	return (
 		<>
 			<Header leftSlot={<Logo />} />
-			<NavHorizontalLayout data={employeeNavData} />
+			<NavHorizontalLayout data={filteredNavData} />
 			<Main />
 		</>
 	);
@@ -129,6 +116,7 @@ function PcHorizontalLayout() {
 function PcVerticalLayout() {
 	const settings = useSettings();
 	const { themeLayout } = settings;
+	const filteredNavData = usePortalNavData(employeeNavData);
 	const isTablet = useMediaQuery(between("md", "lg"));
 
 	const effectiveLayout = isTablet ? ThemeLayout.Mini : themeLayout;
@@ -137,14 +125,14 @@ function PcVerticalLayout() {
 
 	return (
 		<>
-			<NavVerticalLayout data={employeeNavData} />
+			<NavVerticalLayout data={filteredNavData} />
 			<div
 				className="relative w-full min-h-screen flex flex-col transition-[padding] duration-300 ease-in-out"
 				style={{
 					paddingLeft: mainPaddingLeft,
 				}}
 			>
-				<Header leftSlot={<NavMobileLayout data={employeeNavData} />} />
+				<Header leftSlot={<NavMobileLayout data={filteredNavData} />} />
 				<Main />
 			</div>
 		</>

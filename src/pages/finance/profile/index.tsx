@@ -8,6 +8,7 @@ import { Label } from "@/ui/label";
 import { Avatar, AvatarFallback, AvatarImage } from "@/ui/avatar";
 import { Icon } from "@/components/icon";
 import { Text } from "@/ui/typography";
+import PhoneInput from "@/components/phone-input";
 import { useStaffInfo } from "@/store/staffStore";
 import staffService from "@/api/services/staffService";
 
@@ -121,9 +122,7 @@ export default function FinanceProfilePage() {
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Profile</h1>
-					<Text className="text-gray-600 mt-1">
-						Manage your account information and settings
-					</Text>
+					<Text className="text-gray-600 mt-1">Manage your account information and settings</Text>
 				</div>
 			</div>
 
@@ -137,13 +136,11 @@ export default function FinanceProfilePage() {
 				</CardHeader>
 				<CardContent>
 					<div className="flex items-center gap-6">
-						<Avatar 
-							className="w-20 h-20 cursor-pointer hover:opacity-80 transition-opacity" 
-							onClick={handleImageClick}
-						>
+						<Avatar className="w-20 h-20 cursor-pointer hover:opacity-80 transition-opacity" onClick={handleImageClick}>
 							<AvatarImage src={profileImage || undefined} alt="Profile" />
 							<AvatarFallback className="text-lg">
-								{staff.firstName?.[0]}{staff.lastName?.[0]}
+								{staff.firstName?.[0]}
+								{staff.lastName?.[0]}
 							</AvatarFallback>
 						</Avatar>
 						<div>
@@ -158,10 +155,10 @@ export default function FinanceProfilePage() {
 								className="hidden"
 								id="profile-image-upload"
 							/>
-							<Button 
-								variant="outline" 
-								size="sm" 
-								onClick={() => document.getElementById('profile-image-upload')?.click()}
+							<Button
+								variant="outline"
+								size="sm"
+								onClick={() => document.getElementById("profile-image-upload")?.click()}
 								className="mt-2"
 							>
 								<Icon icon="solar:upload-bold-duotone" size={16} className="mr-1" />
@@ -185,68 +182,52 @@ export default function FinanceProfilePage() {
 						<div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 							<div className="space-y-2">
 								<Label htmlFor="firstName">First Name</Label>
-								<Input 
-									id="firstName" 
-									{...profileForm.register("firstName", { required: "First name is required" })}
-								/>
+								<Input id="firstName" {...profileForm.register("firstName", { required: "First name is required" })} />
 							</div>
 							<div className="space-y-2">
 								<Label htmlFor="lastName">Last Name</Label>
-								<Input 
-									id="lastName" 
-									{...profileForm.register("lastName", { required: "Last name is required" })}
-								/>
+								<Input id="lastName" {...profileForm.register("lastName", { required: "Last name is required" })} />
 							</div>
 						</div>
 
 						<div className="space-y-2">
 							<Label htmlFor="email">Email</Label>
-							<Input 
-								id="email" 
-								type="email" 
-								{...profileForm.register("email", { 
+							<Input
+								id="email"
+								type="email"
+								{...profileForm.register("email", {
 									required: "Email is required",
 									pattern: {
 										value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-										message: "Please enter a valid email address"
-									}
+										message: "Please enter a valid email address",
+									},
 								})}
 							/>
 						</div>
 
 						<div className="space-y-2">
 							<Label htmlFor="phone">Phone</Label>
-							<Input 
-								id="phone" 
-								{...profileForm.register("phone")}
+							<PhoneInput
+								id="phone"
+								value={profileForm.watch("phone") || ""}
+								onChange={(phone) => profileForm.setValue("phone", phone, { shouldDirty: true })}
+								placeholder="788 123 456"
 							/>
 						</div>
 
 						<div className="space-y-2">
 							<Label htmlFor="department">Department</Label>
-							<Input 
-								id="department" 
-								value={staff.department || "Finance"} 
-								disabled 
-							/>
+							<Input id="department" value={staff.department || "Finance"} disabled />
 						</div>
 
 						<div className="space-y-2">
 							<Label htmlFor="role">Role</Label>
-							<Input 
-								id="role" 
-								value={staff.role || "Finance"} 
-								disabled 
-							/>
+							<Input id="role" value={staff.role || "Finance"} disabled />
 						</div>
 
 						<div className="space-y-2">
 							<Label htmlFor="notes">Notes</Label>
-							<Input 
-								id="notes" 
-								{...profileForm.register("notes")}
-								placeholder="Additional notes or comments"
-							/>
+							<Input id="notes" {...profileForm.register("notes")} placeholder="Additional notes or comments" />
 						</div>
 
 						<Button type="submit" disabled={loading}>
@@ -278,33 +259,33 @@ export default function FinanceProfilePage() {
 					<form onSubmit={passwordForm.handleSubmit(handlePasswordChange)} className="space-y-6">
 						<div className="space-y-2">
 							<Label htmlFor="currentPassword">Current Password</Label>
-							<Input 
-								id="currentPassword" 
-								type="password" 
+							<Input
+								id="currentPassword"
+								type="password"
 								{...passwordForm.register("currentPassword", { required: "Current password is required" })}
 							/>
 						</div>
 
 						<div className="space-y-2">
 							<Label htmlFor="newPassword">New Password</Label>
-							<Input 
-								id="newPassword" 
-								type="password" 
-								{...passwordForm.register("newPassword", { 
+							<Input
+								id="newPassword"
+								type="password"
+								{...passwordForm.register("newPassword", {
 									required: "New password is required",
 									minLength: {
 										value: 6,
-										message: "Password must be at least 6 characters"
-									}
+										message: "Password must be at least 6 characters",
+									},
 								})}
 							/>
 						</div>
 
 						<div className="space-y-2">
 							<Label htmlFor="confirmPassword">Confirm New Password</Label>
-							<Input 
-								id="confirmPassword" 
-								type="password" 
+							<Input
+								id="confirmPassword"
+								type="password"
 								{...passwordForm.register("confirmPassword", { required: "Please confirm your new password" })}
 							/>
 						</div>
@@ -332,11 +313,7 @@ export default function FinanceProfilePage() {
 					<div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
 						<div className="flex justify-between items-center mb-4">
 							<Text className="text-lg font-semibold">Profile Image</Text>
-							<Button 
-								variant="outline" 
-								size="sm" 
-								onClick={() => setShowImageDialog(false)}
-							>
+							<Button variant="outline" size="sm" onClick={() => setShowImageDialog(false)}>
 								<Icon icon="solar:close-bold-duotone" size={16} />
 							</Button>
 						</div>
@@ -344,7 +321,8 @@ export default function FinanceProfilePage() {
 							<Avatar className="w-32 h-32">
 								<AvatarImage src={profileImage} alt="Profile" />
 								<AvatarFallback className="text-2xl">
-									{staff.firstName?.[0]}{staff.lastName?.[0]}
+									{staff.firstName?.[0]}
+									{staff.lastName?.[0]}
 								</AvatarFallback>
 							</Avatar>
 						</div>

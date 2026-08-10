@@ -13,7 +13,7 @@ export const departmentDirectorNavData = [
 		],
 	},
 	{
-		name: "sys.nav.projects",
+		name: "sys.nav.projects_section",
 		items: [
 			{
 				title: "Opportunities",
@@ -142,11 +142,21 @@ export const departmentDirectorNavData = [
 						icon: <Icon icon="solar:calendar-mark-bold-duotone" size="20" />,
 					},
 					{
+						title: "Leave Management",
+						path: "/department-director/leave/manage",
+						icon: <Icon icon="solar:calendar-bold-duotone" size="20" />,
+					},
+					{
 						title: "Skill Coverage",
 						path: "/department-director/team/skills",
 						icon: <Icon icon="solar:diploma-verified-bold-duotone" size="20" />,
 					},
 				],
+			},
+			{
+				title: "My Leave",
+				path: "/department-director/leave",
+				icon: <Icon icon="solar:calendar-mark-bold-duotone" size="24" />,
 			},
 		],
 	},
@@ -183,7 +193,7 @@ export const departmentDirectorNavData = [
 		],
 	},
 	{
-		name: "sys.nav.reports",
+		name: "sys.nav.reports_section",
 		items: [
 			{
 				title: "Reports",
@@ -306,7 +316,7 @@ export const departmentDirectorNavData = [
 		],
 	},
 	{
-		name: "sys.nav.settings",
+		name: "sys.nav.settings_section",
 		items: [
 			{
 				title: "Settings",
@@ -316,4 +326,3 @@ export const departmentDirectorNavData = [
 		],
 	},
 ];
-

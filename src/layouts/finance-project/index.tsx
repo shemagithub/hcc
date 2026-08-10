@@ -1,5 +1,6 @@
 import { Outlet, Navigate } from "react-router";
 import { useStaffInfo } from "@/store/staffStore";
+import { usePortalNavData } from "@/hooks/use-portal-nav-data";
 import { financeProjectNavData } from "../dashboard/nav/nav-data/nav-data-finance-project";
 import { ThemeLayout } from "#/enum";
 import Logo from "@/components/logo";
@@ -21,8 +22,8 @@ export default function FinanceProjectLayout() {
 				setIsLoading(false);
 				return;
 			}
-			
-			const storedStaffInfo = localStorage.getItem('staffInfo');
+
+			const storedStaffInfo = localStorage.getItem("staffInfo");
 			if (storedStaffInfo) {
 				try {
 					const parsed = JSON.parse(storedStaffInfo);
@@ -31,10 +32,10 @@ export default function FinanceProjectLayout() {
 						return;
 					}
 				} catch (e) {
-					console.error('Error parsing staff info:', e);
+					console.error("Error parsing staff info:", e);
 				}
 			}
-			
+
 			setTimeout(() => setIsLoading(false), 1000);
 		};
 
@@ -49,23 +50,25 @@ export default function FinanceProjectLayout() {
 		);
 	}
 
-	const userRole = staff?.role || (() => {
-		try {
-			const stored = localStorage.getItem('staffInfo');
-			if (stored) {
-				const parsed = JSON.parse(stored);
-				return parsed?.role || '';
+	const userRole =
+		staff?.role ||
+		(() => {
+			try {
+				const stored = localStorage.getItem("staffInfo");
+				if (stored) {
+					const parsed = JSON.parse(stored);
+					return parsed?.role || "";
+				}
+			} catch (e) {
+				console.error("Error reading staff info:", e);
 			}
-		} catch (e) {
-			console.error('Error reading staff info:', e);
-		}
-		return '';
-	})();
+			return "";
+		})();
 
-	const roleLower = (userRole || '').toLowerCase();
-	
-	if (roleLower !== 'financeproject') {
-		console.log('User role does not match FinanceProject. Current role:', userRole);
+	const roleLower = (userRole || "").toLowerCase();
+
+	if (roleLower !== "financeproject") {
+		console.log("User role does not match FinanceProject. Current role:", userRole);
 		return <Navigate to="/dashboard" replace />;
 	}
 
@@ -77,9 +80,10 @@ export default function FinanceProjectLayout() {
 }
 
 function MobileLayout() {
+	const filteredNavData = usePortalNavData(financeProjectNavData);
 	return (
 		<>
-			<Header leftSlot={<NavMobileLayout data={financeProjectNavData} />} />
+			<Header leftSlot={<NavMobileLayout data={filteredNavData} />} />
 			<Main />
 		</>
 	);
@@ -93,16 +97,18 @@ function PcLayout() {
 }
 
 function PcHorizontalLayout() {
+	const filteredNavData = usePortalNavData(financeProjectNavData);
 	return (
 		<>
 			<Header leftSlot={<Logo />} />
-			<NavHorizontalLayout data={financeProjectNavData} />
+			<NavHorizontalLayout data={filteredNavData} />
 			<Main />
 		</>
 	);
 }
 
 function PcVerticalLayout() {
+	const filteredNavData = usePortalNavData(financeProjectNavData);
 	const settings = useSettings();
 	const { themeLayout } = settings;
 	const isTablet = useMediaQuery(between("md", "lg"));
@@ -113,17 +119,16 @@ function PcVerticalLayout() {
 
 	return (
 		<>
-			<NavVerticalLayout data={financeProjectNavData} />
+			<NavVerticalLayout data={filteredNavData} />
 			<div
 				className="relative w-full min-h-screen flex flex-col transition-[padding] duration-300 ease-in-out"
 				style={{
 					paddingLeft: mainPaddingLeft,
 				}}
 			>
-				<Header leftSlot={<NavMobileLayout data={financeProjectNavData} />} />
+				<Header leftSlot={<NavMobileLayout data={filteredNavData} />} />
 				<Main />
 			</div>
 		</>
 	);
 }
-

@@ -12,17 +12,23 @@ import { Label } from "@/ui/label";
 import { Textarea } from "@/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/ui/avatar";
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import taskService, { type Task, type CreateTaskRequest } from "@/api/services/taskService";
 import projectService, { type Project } from "@/api/services/projectService";
 import staffService, { type StaffUser } from "@/api/services/staffService";
+import { useConfirm } from "@/components/confirm-dialog";
+import { IMPLEMENTATION_PHASES, taskBelongsToPhase } from "@/constants/implementation-phases";
 
 const statusOptions = ["all", "pending", "in_progress", "completed", "overdue", "cancelled"];
 const priorityOptions = ["all", "low", "medium", "high", "urgent"];
 
 export default function TaskManagement() {
+	const { confirm } = useConfirm();
+	const [searchParams] = useSearchParams();
 	const [searchTerm, setSearchTerm] = useState("");
-	const [projectFilter, setProjectFilter] = useState<string>("all");
+	const [projectFilter, setProjectFilter] = useState<string>(searchParams.get("projectId") || "all");
+	const [phaseFilter, setPhaseFilter] = useState<string>(searchParams.get("phase") || "all");
 	const [assigneeFilter, setAssigneeFilter] = useState<string>("all");
 	const [statusFilter, setStatusFilter] = useState("all");
 	const [priorityFilter, setPriorityFilter] = useState("all");
@@ -65,8 +71,8 @@ export default function TaskManagement() {
 				}
 			}
 		} catch (error: any) {
-			console.error('Error loading tasks:', error);
-			toast.error(error.message || 'Failed to load tasks');
+			console.error("Error loading tasks:", error);
+			toast.error(error.message || "Failed to load tasks");
 		} finally {
 			setIsLoadingTasks(false);
 		}
@@ -81,8 +87,8 @@ export default function TaskManagement() {
 				setProjects(response.data);
 			}
 		} catch (error: any) {
-			console.error('Error loading projects:', error);
-			toast.error(error.message || 'Failed to load projects');
+			console.error("Error loading projects:", error);
+			toast.error(error.message || "Failed to load projects");
 		} finally {
 			setIsLoadingProjects(false);
 		}
@@ -93,9 +99,9 @@ export default function TaskManagement() {
 		try {
 			setIsLoadingStaff(true);
 			const response = await staffService.getStaffList({ limit: 100 });
-			
-			if (response && typeof response === 'object') {
-				if ('success' in response && (response as any).success) {
+
+			if (response && typeof response === "object") {
+				if ("success" in response && (response as any).success) {
 					const backendResponse = response as any;
 					const staffData = backendResponse.data;
 					if (Array.isArray(staffData)) {
@@ -106,8 +112,8 @@ export default function TaskManagement() {
 				}
 			}
 		} catch (error: any) {
-			console.error('Error loading staff members:', error);
-			toast.error(error.message || 'Failed to load staff members');
+			console.error("Error loading staff members:", error);
+			toast.error(error.message || "Failed to load staff members");
 		} finally {
 			setIsLoadingStaff(false);
 		}
@@ -125,15 +131,17 @@ export default function TaskManagement() {
 			task.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
 			task.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
 			task.assigneeName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-			(task.assigneeFirstName && task.assigneeLastName && 
+			(task.assigneeFirstName &&
+				task.assigneeLastName &&
 				`${task.assigneeFirstName} ${task.assigneeLastName}`.toLowerCase().includes(searchTerm.toLowerCase()));
 
 		const matchesProject = projectFilter === "all" || task.projectId?.toString() === projectFilter;
 		const matchesAssignee = assigneeFilter === "all" || task.assigneeId?.toString() === assigneeFilter;
 		const matchesStatus = statusFilter === "all" || task.status === statusFilter;
 		const matchesPriority = priorityFilter === "all" || task.priority === priorityFilter;
+		const matchesPhase = phaseFilter === "all" || taskBelongsToPhase(task, phaseFilter);
 
-		return matchesSearch && matchesProject && matchesAssignee && matchesStatus && matchesPriority;
+		return matchesSearch && matchesProject && matchesAssignee && matchesStatus && matchesPriority && matchesPhase;
 	});
 
 	const getStatusColor = (status: string) => {
@@ -218,18 +226,24 @@ export default function TaskManagement() {
 
 		try {
 			setIsSubmitting(true);
-			
+
 			// Prepare assignee IDs and names
-			const assigneeIdsArray = newTask.assigneeIds && newTask.assigneeIds.length > 0 
-				? newTask.assigneeIds 
-				: (newTask.assigneeId ? [newTask.assigneeId] : []);
-			
-			const assigneeNamesArray = assigneeIdsArray.length > 0
-				? assigneeIdsArray.map(id => {
-					const staff = staffMembers.find(s => s.id === id);
-					return staff ? `${staff.firstName} ${staff.lastName}` : '';
-				}).filter(name => name)
-				: [];
+			const assigneeIdsArray =
+				newTask.assigneeIds && newTask.assigneeIds.length > 0
+					? newTask.assigneeIds
+					: newTask.assigneeId
+						? [newTask.assigneeId]
+						: [];
+
+			const assigneeNamesArray =
+				assigneeIdsArray.length > 0
+					? assigneeIdsArray
+							.map((id) => {
+								const staff = staffMembers.find((s) => s.id === id);
+								return staff ? `${staff.firstName} ${staff.lastName}` : "";
+							})
+							.filter((name) => name)
+					: [];
 
 			// Prepare task data with all fields properly formatted
 			const taskData: CreateTaskRequest = {
@@ -244,23 +258,26 @@ export default function TaskManagement() {
 				priority: newTask.priority || "medium",
 				startDate: newTask.startDate && newTask.startDate.trim() ? newTask.startDate.trim() : undefined,
 				dueDate: newTask.dueDate.trim(),
-				progress: typeof newTask.progress === 'number' 
-					? Math.max(0, Math.min(100, Math.round(newTask.progress))) 
-					: (typeof newTask.progress === 'string' && !isNaN(parseInt(newTask.progress))
-						? Math.max(0, Math.min(100, Math.round(parseInt(newTask.progress))))
-						: 0),
+				progress:
+					typeof newTask.progress === "number"
+						? Math.max(0, Math.min(100, Math.round(newTask.progress)))
+						: typeof newTask.progress === "string" && !isNaN(parseInt(newTask.progress))
+							? Math.max(0, Math.min(100, Math.round(parseInt(newTask.progress))))
+							: 0,
 				estimatedHours: undefined, // Can be added later if needed
 				actualHours: undefined, // Can be added later if needed
-				dependencies: newTask.dependencies && Array.isArray(newTask.dependencies) && newTask.dependencies.length > 0 
-					? newTask.dependencies.filter(dep => dep && String(dep).trim()) 
-					: undefined,
-				tags: newTask.tags && Array.isArray(newTask.tags) && newTask.tags.length > 0 
-					? newTask.tags.filter(tag => tag && String(tag).trim()) 
-					: undefined,
+				dependencies:
+					newTask.dependencies && Array.isArray(newTask.dependencies) && newTask.dependencies.length > 0
+						? newTask.dependencies.filter((dep) => dep && String(dep).trim())
+						: undefined,
+				tags:
+					newTask.tags && Array.isArray(newTask.tags) && newTask.tags.length > 0
+						? newTask.tags.filter((tag) => tag && String(tag).trim())
+						: undefined,
 			};
-			
-			console.log('Creating task with data:', taskData);
-			
+
+			console.log("Creating task with data:", taskData);
+
 			const response = await taskService.createTask(taskData);
 			if (response.success) {
 				toast.success(response.message || "Task created successfully");
@@ -335,18 +352,24 @@ export default function TaskManagement() {
 
 		try {
 			setIsSubmitting(true);
-			
+
 			// Prepare assignee IDs and names
-			const assigneeIdsArray = newTask.assigneeIds && newTask.assigneeIds.length > 0 
-				? newTask.assigneeIds 
-				: (newTask.assigneeId ? [newTask.assigneeId] : []);
-			
-			const assigneeNamesArray = assigneeIdsArray.length > 0
-				? assigneeIdsArray.map(id => {
-					const staff = staffMembers.find(s => s.id === id);
-					return staff ? `${staff.firstName} ${staff.lastName}` : '';
-				}).filter(name => name)
-				: [];
+			const assigneeIdsArray =
+				newTask.assigneeIds && newTask.assigneeIds.length > 0
+					? newTask.assigneeIds
+					: newTask.assigneeId
+						? [newTask.assigneeId]
+						: [];
+
+			const assigneeNamesArray =
+				assigneeIdsArray.length > 0
+					? assigneeIdsArray
+							.map((id) => {
+								const staff = staffMembers.find((s) => s.id === id);
+								return staff ? `${staff.firstName} ${staff.lastName}` : "";
+							})
+							.filter((name) => name)
+					: [];
 
 			// Prepare task data with all fields properly formatted
 			const taskData = {
@@ -361,11 +384,12 @@ export default function TaskManagement() {
 				priority: newTask.priority || "medium",
 				startDate: newTask.startDate && newTask.startDate.trim() ? newTask.startDate.trim() : undefined,
 				dueDate: newTask.dueDate.trim(),
-				progress: typeof newTask.progress === 'number' 
-					? Math.max(0, Math.min(100, Math.round(newTask.progress))) 
-					: (typeof newTask.progress === 'string' && !isNaN(parseInt(newTask.progress))
-						? Math.max(0, Math.min(100, Math.round(parseInt(newTask.progress))))
-						: 0),
+				progress:
+					typeof newTask.progress === "number"
+						? Math.max(0, Math.min(100, Math.round(newTask.progress)))
+						: typeof newTask.progress === "string" && !isNaN(parseInt(newTask.progress))
+							? Math.max(0, Math.min(100, Math.round(parseInt(newTask.progress))))
+							: 0,
 				estimatedHours: newTask.estimatedHours || undefined,
 				actualHours: newTask.actualHours || undefined,
 				dependencies: newTask.dependencies && newTask.dependencies.length > 0 ? newTask.dependencies : undefined,
@@ -406,7 +430,7 @@ export default function TaskManagement() {
 	};
 
 	const handleDeleteTask = async (taskId: string | number) => {
-		if (!confirm("Are you sure you want to delete this task?")) return;
+		if (!(await confirm("Are you sure you want to delete this task?"))) return;
 
 		try {
 			const response = await taskService.deleteTask(taskId);
@@ -458,7 +482,9 @@ export default function TaskManagement() {
 						<div className="flex items-center gap-2">
 							<Icon icon="solar:play-circle-bold-duotone" size={24} className="text-green-500" />
 							<div>
-								<Text className="text-2xl font-bold">{stats.inProgress || tasks.filter((t) => t.status === "in_progress").length}</Text>
+								<Text className="text-2xl font-bold">
+									{stats.inProgress || tasks.filter((t) => t.status === "in_progress").length}
+								</Text>
 								<Text variant="body2" className="text-muted-foreground">
 									In Progress
 								</Text>
@@ -471,7 +497,9 @@ export default function TaskManagement() {
 						<div className="flex items-center gap-2">
 							<Icon icon="solar:check-circle-bold-duotone" size={24} className="text-purple-500" />
 							<div>
-								<Text className="text-2xl font-bold">{stats.completed || tasks.filter((t) => t.status === "completed").length}</Text>
+								<Text className="text-2xl font-bold">
+									{stats.completed || tasks.filter((t) => t.status === "completed").length}
+								</Text>
 								<Text variant="body2" className="text-muted-foreground">
 									Completed
 								</Text>
@@ -484,7 +512,10 @@ export default function TaskManagement() {
 						<div className="flex items-center gap-2">
 							<Icon icon="solar:clock-circle-bold-duotone" size={24} className="text-red-500" />
 							<div>
-								<Text className="text-2xl font-bold">{stats.overdue || tasks.filter((t) => t.status === "overdue" || (t.dueDate && isOverdue(t.dueDate))).length}</Text>
+								<Text className="text-2xl font-bold">
+									{stats.overdue ||
+										tasks.filter((t) => t.status === "overdue" || (t.dueDate && isOverdue(t.dueDate))).length}
+								</Text>
 								<Text variant="body2" className="text-muted-foreground">
 									Overdue
 								</Text>
@@ -512,9 +543,27 @@ export default function TaskManagement() {
 							</SelectTrigger>
 							<SelectContent>
 								<SelectItem value="all">All Projects</SelectItem>
-								{projects.map((project) => (
-									<SelectItem key={project.id || project.dbId} value={project.dbId?.toString() || project.id}>
-										{project.name}
+								{projects
+									.filter((project) => project.dbId || project.id)
+									.map((project) => {
+										const projectId = String(project.dbId || project.id);
+										return (
+											<SelectItem key={projectId} value={projectId}>
+												{project.name}
+											</SelectItem>
+										);
+									})}
+							</SelectContent>
+						</Select>
+						<Select value={phaseFilter} onValueChange={setPhaseFilter}>
+							<SelectTrigger>
+								<SelectValue placeholder="Phase" />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="all">All Phases</SelectItem>
+								{IMPLEMENTATION_PHASES.map((phase) => (
+									<SelectItem key={phase.value} value={phase.value}>
+										{phase.shortLabel}
 									</SelectItem>
 								))}
 							</SelectContent>
@@ -526,7 +575,7 @@ export default function TaskManagement() {
 							<SelectContent>
 								<SelectItem value="all">All Assignees</SelectItem>
 								{staffMembers
-									.filter(staff => staff.status === "active")
+									.filter((staff) => staff.status === "active")
 									.map((staff) => (
 										<SelectItem key={staff.id} value={staff.id.toString()}>
 											{staff.firstName} {staff.lastName}
@@ -600,7 +649,7 @@ export default function TaskManagement() {
 									) : (
 										filteredTasks.map((task) => {
 											const isTaskOverdue = task.dueDate && isOverdue(task.dueDate) && task.status !== "completed";
-											
+
 											// Handle multiple assignees
 											let assigneeDisplay = "Unassigned";
 											if (task.assigneeNames && task.assigneeNames.length > 0) {
@@ -610,8 +659,10 @@ export default function TaskManagement() {
 											} else if (task.assigneeFirstName && task.assigneeLastName) {
 												assigneeDisplay = `${task.assigneeFirstName} ${task.assigneeLastName}`;
 											}
-											
-											const project = projects.find((p) => p.dbId === task.projectId || p.id === task.projectId?.toString());
+
+											const project = projects.find(
+												(p) => p.dbId === task.projectId || p.id === task.projectId?.toString(),
+											);
 
 											return (
 												<TableRow key={task.id || task.dbId} className={isTaskOverdue ? "bg-red-50" : ""}>
@@ -659,17 +710,12 @@ export default function TaskManagement() {
 													</TableCell>
 													<TableCell>
 														<div className="flex items-center gap-2">
-															<Button 
-																variant="ghost" 
-																size="sm" 
-																title="Edit"
-																onClick={() => handleEditTask(task)}
-															>
+															<Button variant="ghost" size="sm" title="Edit" onClick={() => handleEditTask(task)}>
 																<Icon icon="solar:pen-bold-duotone" size={16} />
 															</Button>
-															<Button 
-																variant="ghost" 
-																size="sm" 
+															<Button
+																variant="ghost"
+																size="sm"
 																title="Delete"
 																onClick={() => handleDeleteTask(task.id || task.dbId!)}
 															>
@@ -720,7 +766,9 @@ export default function TaskManagement() {
 							<Label htmlFor="task-project">Project</Label>
 							<Select
 								value={newTask.projectId?.toString() || "__none__"}
-								onValueChange={(value) => setNewTask({ ...newTask, projectId: value !== "__none__" ? parseInt(value) : undefined })}
+								onValueChange={(value) =>
+									setNewTask({ ...newTask, projectId: value !== "__none__" ? parseInt(value) : undefined })
+								}
 								disabled={isLoadingProjects}
 							>
 								<SelectTrigger id="task-project">
@@ -728,75 +776,79 @@ export default function TaskManagement() {
 								</SelectTrigger>
 								<SelectContent>
 									<SelectItem value="__none__">No Project</SelectItem>
-									{projects.map((project) => (
-										<SelectItem key={project.id || project.dbId} value={project.dbId?.toString() || project.id}>
-											{project.name}
-										</SelectItem>
-									))}
+									{projects
+										.filter((project) => project.dbId || project.id)
+										.map((project) => {
+											const projectId = String(project.dbId || project.id);
+											return (
+												<SelectItem key={projectId} value={projectId}>
+													{project.name}
+												</SelectItem>
+											);
+										})}
 								</SelectContent>
 							</Select>
 						</div>
 						<div className="space-y-2">
 							<Label htmlFor="task-assignees">Assignees</Label>
-								<div className="border rounded-lg p-3 max-h-48 overflow-y-auto">
-									{isLoadingStaff ? (
-										<div className="flex items-center justify-center py-4">
-											<Icon icon="solar:loading-bold-duotone" className="h-5 w-5 animate-spin" />
-										</div>
-									) : staffMembers.filter(staff => staff.status === "active").length === 0 ? (
-										<Text className="text-sm text-muted-foreground text-center py-4">No staff members available</Text>
-									) : (
-										<div className="space-y-2">
-											{staffMembers
-												.filter(staff => staff.status === "active")
-												.map((member) => {
-													const isSelected = newTask.assigneeIds?.includes(member.id) || false;
-													return (
-														<div
-															key={member.id}
-															className={`p-3 border rounded-lg cursor-pointer transition-colors ${
-																isSelected
-																	? "border-primary bg-primary/10"
-																	: "border-gray-200 hover:border-gray-300"
-															}`}
-															onClick={() => handleAssigneeToggle(member.id)}
-														>
-															<div className="flex items-center gap-3">
-																<div
-																	className={`w-4 h-4 rounded border-2 flex items-center justify-center ${
-																		isSelected ? "border-primary bg-primary" : "border-gray-300"
-																	}`}
-																>
-																	{isSelected && (
-																		<Icon icon="solar:check-bold-duotone" size={12} className="text-primary-foreground" />
-																	)}
-																</div>
-																<Avatar className="h-8 w-8">
-																	<AvatarImage src={member.profileImage || member.avatar} />
-																	<AvatarFallback>
-																		{(member.firstName?.[0] || '')}{(member.lastName?.[0] || '')}
-																	</AvatarFallback>
-																</Avatar>
-																<div className="flex-1">
-																	<Text className="font-medium text-sm">
-																		{member.firstName} {member.lastName}
-																	</Text>
-																	<Text variant="body2" className="text-muted-foreground text-xs">
-																		{member.position || member.role}
-																	</Text>
-																</div>
+							<div className="border rounded-lg p-3 max-h-48 overflow-y-auto">
+								{isLoadingStaff ? (
+									<div className="flex items-center justify-center py-4">
+										<Icon icon="solar:loading-bold-duotone" className="h-5 w-5 animate-spin" />
+									</div>
+								) : staffMembers.filter((staff) => staff.status === "active").length === 0 ? (
+									<Text className="text-sm text-muted-foreground text-center py-4">No staff members available</Text>
+								) : (
+									<div className="space-y-2">
+										{staffMembers
+											.filter((staff) => staff.status === "active")
+											.map((member) => {
+												const isSelected = newTask.assigneeIds?.includes(member.id) || false;
+												return (
+													<div
+														key={member.id}
+														className={`p-3 border rounded-lg cursor-pointer transition-colors ${
+															isSelected ? "border-primary bg-primary/10" : "border-gray-200 hover:border-gray-300"
+														}`}
+														onClick={() => handleAssigneeToggle(member.id)}
+													>
+														<div className="flex items-center gap-3">
+															<div
+																className={`w-4 h-4 rounded border-2 flex items-center justify-center ${
+																	isSelected ? "border-primary bg-primary" : "border-gray-300"
+																}`}
+															>
+																{isSelected && (
+																	<Icon icon="solar:check-bold-duotone" size={12} className="text-primary-foreground" />
+																)}
+															</div>
+															<Avatar className="h-8 w-8">
+																<AvatarImage src={member.profileImage || member.avatar} />
+																<AvatarFallback>
+																	{member.firstName?.[0] || ""}
+																	{member.lastName?.[0] || ""}
+																</AvatarFallback>
+															</Avatar>
+															<div className="flex-1">
+																<Text className="font-medium text-sm">
+																	{member.firstName} {member.lastName}
+																</Text>
+																<Text variant="body2" className="text-muted-foreground text-xs">
+																	{member.position || member.role}
+																</Text>
 															</div>
 														</div>
-													);
-												})}
-										</div>
-									)}
-								</div>
-								{newTask.assigneeIds && newTask.assigneeIds.length > 0 && (
-									<Text variant="body2" className="text-muted-foreground text-xs">
-										{newTask.assigneeIds.length} assignee{newTask.assigneeIds.length !== 1 ? 's' : ''} selected
-									</Text>
+													</div>
+												);
+											})}
+									</div>
 								)}
+							</div>
+							{newTask.assigneeIds && newTask.assigneeIds.length > 0 && (
+								<Text variant="body2" className="text-muted-foreground text-xs">
+									{newTask.assigneeIds.length} assignee{newTask.assigneeIds.length !== 1 ? "s" : ""} selected
+								</Text>
+							)}
 						</div>
 						<div className="grid grid-cols-2 gap-4">
 							<div className="space-y-2">
@@ -866,7 +918,7 @@ export default function TaskManagement() {
 								value={newTask.progress || 0}
 								onChange={(e) => {
 									const value = e.target.value;
-									const numValue = value === '' ? 0 : parseInt(value);
+									const numValue = value === "" ? 0 : parseInt(value);
 									setNewTask({ ...newTask, progress: isNaN(numValue) ? 0 : Math.max(0, Math.min(100, numValue)) });
 								}}
 							/>
@@ -925,7 +977,9 @@ export default function TaskManagement() {
 							<Label htmlFor="edit-task-project">Project</Label>
 							<Select
 								value={newTask.projectId?.toString() || "__none__"}
-								onValueChange={(value) => setNewTask({ ...newTask, projectId: value !== "__none__" ? parseInt(value) : undefined })}
+								onValueChange={(value) =>
+									setNewTask({ ...newTask, projectId: value !== "__none__" ? parseInt(value) : undefined })
+								}
 								disabled={isLoadingProjects}
 							>
 								<SelectTrigger id="edit-task-project">
@@ -933,11 +987,16 @@ export default function TaskManagement() {
 								</SelectTrigger>
 								<SelectContent>
 									<SelectItem value="__none__">No Project</SelectItem>
-									{projects.map((project) => (
-										<SelectItem key={project.id || project.dbId} value={project.dbId?.toString() || project.id}>
-											{project.name}
-										</SelectItem>
-									))}
+									{projects
+										.filter((project) => project.dbId || project.id)
+										.map((project) => {
+											const projectId = String(project.dbId || project.id);
+											return (
+												<SelectItem key={projectId} value={projectId}>
+													{project.name}
+												</SelectItem>
+											);
+										})}
 								</SelectContent>
 							</Select>
 						</div>
@@ -948,21 +1007,19 @@ export default function TaskManagement() {
 									<div className="flex items-center justify-center py-4">
 										<Icon icon="solar:loading-bold-duotone" className="h-5 w-5 animate-spin" />
 									</div>
-								) : staffMembers.filter(staff => staff.status === "active").length === 0 ? (
+								) : staffMembers.filter((staff) => staff.status === "active").length === 0 ? (
 									<Text className="text-sm text-muted-foreground text-center py-4">No staff members available</Text>
 								) : (
 									<div className="space-y-2">
 										{staffMembers
-											.filter(staff => staff.status === "active")
+											.filter((staff) => staff.status === "active")
 											.map((member) => {
 												const isSelected = newTask.assigneeIds?.includes(member.id) || false;
 												return (
 													<div
 														key={member.id}
 														className={`p-3 border rounded-lg cursor-pointer transition-colors ${
-															isSelected
-																? "border-primary bg-primary/10"
-																: "border-gray-200 hover:border-gray-300"
+															isSelected ? "border-primary bg-primary/10" : "border-gray-200 hover:border-gray-300"
 														}`}
 														onClick={() => handleAssigneeToggle(member.id)}
 													>
@@ -979,7 +1036,8 @@ export default function TaskManagement() {
 															<Avatar className="h-8 w-8">
 																<AvatarImage src={member.profileImage || member.avatar} />
 																<AvatarFallback>
-																	{(member.firstName?.[0] || '')}{(member.lastName?.[0] || '')}
+																	{member.firstName?.[0] || ""}
+																	{member.lastName?.[0] || ""}
 																</AvatarFallback>
 															</Avatar>
 															<div className="flex-1">
@@ -1009,11 +1067,13 @@ export default function TaskManagement() {
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
-										{statusOptions.filter(s => s !== "all").map((status) => (
-											<SelectItem key={status} value={status}>
-												{getStatusLabel(status)}
-											</SelectItem>
-										))}
+										{statusOptions
+											.filter((s) => s !== "all")
+											.map((status) => (
+												<SelectItem key={status} value={status}>
+													{getStatusLabel(status)}
+												</SelectItem>
+											))}
 									</SelectContent>
 								</Select>
 							</div>
@@ -1027,11 +1087,13 @@ export default function TaskManagement() {
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
-										{priorityOptions.filter(p => p !== "all").map((priority) => (
-											<SelectItem key={priority} value={priority}>
-												{getPriorityLabel(priority)}
-											</SelectItem>
-										))}
+										{priorityOptions
+											.filter((p) => p !== "all")
+											.map((priority) => (
+												<SelectItem key={priority} value={priority}>
+													{getPriorityLabel(priority)}
+												</SelectItem>
+											))}
 									</SelectContent>
 								</Select>
 							</div>
@@ -1076,7 +1138,9 @@ export default function TaskManagement() {
 									type="number"
 									min="0"
 									value={newTask.estimatedHours || ""}
-									onChange={(e) => setNewTask({ ...newTask, estimatedHours: e.target.value ? parseFloat(e.target.value) : undefined })}
+									onChange={(e) =>
+										setNewTask({ ...newTask, estimatedHours: e.target.value ? parseFloat(e.target.value) : undefined })
+									}
 								/>
 							</div>
 						</div>
@@ -1087,15 +1151,20 @@ export default function TaskManagement() {
 								type="number"
 								min="0"
 								value={newTask.actualHours || ""}
-								onChange={(e) => setNewTask({ ...newTask, actualHours: e.target.value ? parseFloat(e.target.value) : undefined })}
+								onChange={(e) =>
+									setNewTask({ ...newTask, actualHours: e.target.value ? parseFloat(e.target.value) : undefined })
+								}
 							/>
 						</div>
 					</div>
 					<div className="flex justify-end gap-2 mt-6">
-						<Button variant="outline" onClick={() => {
-							setShowEditTask(false);
-							setEditingTask(null);
-						}}>
+						<Button
+							variant="outline"
+							onClick={() => {
+								setShowEditTask(false);
+								setEditingTask(null);
+							}}
+						>
 							Cancel
 						</Button>
 						<Button onClick={handleUpdateTask} disabled={isSubmitting}>

@@ -10,8 +10,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/tabs";
 import { Input } from "@/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
-import { useCurrentUserDepartment } from "@/hooks/use-current-user-department";
-import { useStaffInfo } from "@/store/staffStore";
 import projectService, { type Project } from "@/api/services/projectService";
 import { toast } from "sonner";
 import { useCurrencyFormat } from "@/hooks/use-currency-format";
@@ -20,39 +18,27 @@ export default function ProjectsPage() {
 	const navigate = useNavigate();
 	const location = useLocation();
 	const { formatCurrency } = useCurrencyFormat();
-	const { departmentId, departmentName, hasDepartment } = useCurrentUserDepartment();
-	const staff = useStaffInfo();
 	const [projects, setProjects] = useState<Project[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [searchTerm, setSearchTerm] = useState("");
 	const [selectedClient, setSelectedClient] = useState("All Clients");
 	const [selectedStatus, setSelectedStatus] = useState("All Statuses");
 	const [activeTab, setActiveTab] = useState(() => {
-		if (location.pathname.includes('/active')) return 'active';
-		if (location.pathname.includes('/clients')) return 'clients';
-		if (location.pathname.includes('/phases')) return 'phases';
-		return 'all';
+		if (location.pathname.includes("/active")) return "active";
+		if (location.pathname.includes("/clients")) return "clients";
+		if (location.pathname.includes("/phases")) return "phases";
+		return "all";
 	});
 
 	useEffect(() => {
 		loadProjects();
-	}, [departmentId, departmentName, staff, location.key]);
+	}, [location.key]);
 
 	const loadProjects = async () => {
 		try {
 			setIsLoading(true);
-			
-			// Filter by assigned_to (user email) and department
-			// The backend will automatically filter by user email from the authenticated user
-			// We just need to pass department filter if available
-			const params: any = { limit: 1000 };
-			if (hasDepartment && departmentId) {
-				params.departmentId = departmentId;
-			} else if (hasDepartment && departmentName) {
-				params.department = departmentName;
-			}
 
-			const response = await projectService.getProjects(params);
+			const response = await projectService.getProjects({ limit: 1000 });
 			if (response.success && response.data) {
 				const projectsData = Array.isArray(response.data) ? response.data : [];
 				setProjects(projectsData);
@@ -69,8 +55,8 @@ export default function ProjectsPage() {
 	};
 
 	// Get unique clients and statuses from projects
-	const clients = ["All Clients", ...Array.from(new Set(projects.map(p => p.client).filter(Boolean)))];
-	const statuses = ["All Statuses", ...Array.from(new Set(projects.map(p => p.status).filter(Boolean)))];
+	const clients = ["All Clients", ...Array.from(new Set(projects.map((p) => p.client).filter(Boolean)))];
+	const statuses = ["All Statuses", ...Array.from(new Set(projects.map((p) => p.status).filter(Boolean)))];
 
 	const getPhaseFromStatus = (status?: string): string => {
 		if (!status) return "Unknown";
@@ -86,22 +72,27 @@ export default function ProjectsPage() {
 		return phaseMap[status] || status;
 	};
 
-	const filteredProjects = projects.filter(p => {
-		const matchesSearch = !searchTerm || 
+	const filteredProjects = projects.filter((p) => {
+		const matchesSearch =
+			!searchTerm ||
 			p.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
 			p.client?.toLowerCase().includes(searchTerm.toLowerCase()) ||
 			p.id?.toLowerCase().includes(searchTerm.toLowerCase());
 		const matchesClient = selectedClient === "All Clients" || p.client === selectedClient;
 		const matchesStatus = selectedStatus === "All Statuses" || p.status === selectedStatus;
-		
-		if (activeTab === 'active') {
-			return matchesSearch && matchesClient && matchesStatus && 
-				(p.status === 'ongoing' || p.status === 'planning' || p.status === 'near_completion');
+
+		if (activeTab === "active") {
+			return (
+				matchesSearch &&
+				matchesClient &&
+				matchesStatus &&
+				(p.status === "ongoing" || p.status === "planning" || p.status === "near_completion")
+			);
 		}
-		if (activeTab === 'clients') {
+		if (activeTab === "clients") {
 			return matchesSearch && matchesClient && matchesStatus;
 		}
-		if (activeTab === 'phases') {
+		if (activeTab === "phases") {
 			return matchesSearch && matchesClient && matchesStatus;
 		}
 		return matchesSearch && matchesClient && matchesStatus;
@@ -147,12 +138,12 @@ export default function ProjectsPage() {
 
 	// Calculate statistics
 	const totalProjects = projects.length;
-	const activeProjects = projects.filter(p => 
-		p.status === 'ongoing' || p.status === 'planning' || p.status === 'near_completion'
+	const activeProjects = projects.filter(
+		(p) => p.status === "ongoing" || p.status === "planning" || p.status === "near_completion",
 	).length;
-	const completedProjects = projects.filter(p => p.status === 'completed').length;
-	const atRiskProjects = projects.filter(p => 
-		p.status === 'overdue' || p.priority === 'critical' || p.priority === 'high'
+	const completedProjects = projects.filter((p) => p.status === "completed").length;
+	const atRiskProjects = projects.filter(
+		(p) => p.status === "overdue" || p.priority === "critical" || p.priority === "high",
 	).length;
 	const totalBudget = projects.reduce((sum, p) => sum + (p.budget || 0), 0);
 	const totalSpent = projects.reduce((sum, p) => sum + (p.spent || 0), 0);
@@ -162,9 +153,7 @@ export default function ProjectsPage() {
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Department Projects</h1>
-					<Text className="text-gray-600 mt-1">
-						Manage and monitor all projects assigned to you
-					</Text>
+					<Text className="text-gray-600 mt-1">Manage and monitor all projects assigned to you</Text>
 				</div>
 				<Button onClick={() => navigate("/project-manager/dashboard")}>
 					<Icon icon="solar:arrow-left-bold-duotone" size={16} className="mr-2" />
@@ -255,7 +244,9 @@ export default function ProjectsPage() {
 							</SelectTrigger>
 							<SelectContent>
 								{clients.map((client) => (
-									<SelectItem key={client} value={client}>{client}</SelectItem>
+									<SelectItem key={client} value={client}>
+										{client}
+									</SelectItem>
 								))}
 							</SelectContent>
 						</Select>
@@ -266,7 +257,9 @@ export default function ProjectsPage() {
 							<SelectContent>
 								{statuses.map((status) => (
 									<SelectItem key={status} value={status}>
-										{status === "All Statuses" ? status : status.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+										{status === "All Statuses"
+											? status
+											: status.replace("_", " ").replace(/\b\w/g, (l) => l.toUpperCase())}
 									</SelectItem>
 								))}
 							</SelectContent>
@@ -322,20 +315,20 @@ export default function ProjectsPage() {
 												</TableCell>
 												<TableCell>
 													<Badge variant={getStatusBadgeVariant(project.status)}>
-														{project.status?.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase()) || "N/A"}
+														{project.status?.replace("_", " ").replace(/\b\w/g, (l) => l.toUpperCase()) || "N/A"}
 													</Badge>
 												</TableCell>
 												<TableCell>
 													<Badge variant={getPriorityBadgeVariant(project.priority)}>
-														{project.priority?.replace(/\b\w/g, l => l.toUpperCase()) || "N/A"}
+														{project.priority?.replace(/\b\w/g, (l) => l.toUpperCase()) || "N/A"}
 													</Badge>
 												</TableCell>
 												<TableCell>
 													{formatCurrency(project.spent || 0)} / {formatCurrency(project.budget || 0)}
 												</TableCell>
 												<TableCell>
-													<Button 
-														variant="ghost" 
+													<Button
+														variant="ghost"
 														size="sm"
 														onClick={() => {
 															const projectId = project.id || project.dbId;
@@ -359,4 +352,3 @@ export default function ProjectsPage() {
 		</div>
 	);
 }
-

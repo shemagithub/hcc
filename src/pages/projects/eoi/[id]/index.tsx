@@ -15,6 +15,7 @@ import { ScrollArea } from "@/ui/scroll-area";
 import { toast } from "sonner";
 import eoiService, { type EOI, type UpdateEOIRequest } from "@/api/services/eoiService";
 import staffService, { type StaffUser } from "@/api/services/staffService";
+import { DocumentAttachmentField } from "@/components/document-attachment/attachment-field";
 import { useCurrencyFormat } from "@/hooks/use-currency-format";
 
 const statusColors = {
@@ -31,7 +32,7 @@ export default function EOIDetailsPage() {
 	const navigate = useNavigate();
 	const [searchParams, setSearchParams] = useSearchParams();
 	const { formatCurrency } = useCurrencyFormat();
-	
+
 	const [eoi, setEoi] = useState<EOI | null>(null);
 	const [isLoading, setIsLoading] = useState(true);
 	const [isUpdating, setIsUpdating] = useState(false);
@@ -56,16 +57,16 @@ export default function EOIDetailsPage() {
 
 	const fetchEOI = async () => {
 		if (!id) return;
-		
+
 		setIsLoading(true);
 		try {
 			const response = await eoiService.getEOIById(id);
 			const eoiData = response?.data || response;
-			
+
 			if (eoiData && (eoiData.id || eoiData.dbId)) {
 				setEoi(eoiData);
 				setUpdateForm(eoiData);
-				
+
 				// Parse assigned staff from comma-separated string
 				if (eoiData.assignedTo) {
 					setSelectedStaff(eoiData.assignedTo.split(", ").filter(Boolean));
@@ -96,10 +97,10 @@ export default function EOIDetailsPage() {
 			});
 
 			let backendResponse = response;
-			if (response && typeof response === 'object' && 'data' in response && 'status' in response) {
+			if (response && typeof response === "object" && "data" in response && "status" in response) {
 				backendResponse = response.data;
 			}
-			
+
 			if (backendResponse?.success && Array.isArray(backendResponse.data)) {
 				setStaffMembers(backendResponse.data);
 			} else if (Array.isArray(backendResponse?.data)) {
@@ -171,9 +172,7 @@ export default function EOIDetailsPage() {
 
 	const handleStaffToggle = (staffName: string) => {
 		setSelectedStaff((prev) =>
-			prev.includes(staffName)
-				? prev.filter((name) => name !== staffName)
-				: [...prev, staffName]
+			prev.includes(staffName) ? prev.filter((name) => name !== staffName) : [...prev, staffName],
 		);
 	};
 
@@ -205,11 +204,7 @@ export default function EOIDetailsPage() {
 			{/* Header */}
 			<div className="flex items-center justify-between">
 				<div className="flex items-center gap-4">
-					<Button
-						variant="ghost"
-						size="sm"
-						onClick={() => navigate("/projects/eoi")}
-					>
+					<Button variant="ghost" size="sm" onClick={() => navigate("/projects/eoi")}>
 						<Icon icon="solar:arrow-left-bold-duotone" className="h-4 w-4 mr-2" />
 						Back to EOIs
 					</Button>
@@ -256,9 +251,7 @@ export default function EOIDetailsPage() {
 											<div>
 												<Label className="text-sm font-medium">Status</Label>
 												<div className="mt-1">
-													<Badge variant={statusColors[eoi.status]}>
-														{getStatusLabel(eoi.status)}
-													</Badge>
+													<Badge variant={statusColors[eoi.status]}>{getStatusLabel(eoi.status)}</Badge>
 												</div>
 											</div>
 										</div>
@@ -298,7 +291,9 @@ export default function EOIDetailsPage() {
 											{eoi.assignedTo ? (
 												<div className="mt-2 space-y-2">
 													{eoi.assignedTo.split(", ").map((name, index) => (
-														<p key={index} className="text-sm text-muted-foreground">{name}</p>
+														<p key={index} className="text-sm text-muted-foreground">
+															{name}
+														</p>
 													))}
 												</div>
 											) : (
@@ -325,10 +320,7 @@ export default function EOIDetailsPage() {
 												<ul className="mt-2 space-y-2">
 													{eoi.requirements.map((req, index) => (
 														<li key={index} className="flex items-center text-sm text-muted-foreground">
-															<Icon
-																icon="solar:check-circle-bold-duotone"
-																className="h-4 w-4 mr-2 text-green-500"
-															/>
+															<Icon icon="solar:check-circle-bold-duotone" className="h-4 w-4 mr-2 text-green-500" />
 															{req}
 														</li>
 													))}
@@ -337,6 +329,18 @@ export default function EOIDetailsPage() {
 										</div>
 									)}
 
+									{/* Attached File */}
+									<div className="space-y-4">
+										<h3 className="text-lg font-medium">Attached File</h3>
+										<DocumentAttachmentField
+											label="EOI Attachment"
+											fileData={eoi.attachedDocument}
+											fileName={eoi.attachedDocumentName}
+											viewerId={String(eoi.dbId || eoi.id)}
+											defaultName="eoi-attachment"
+										/>
+									</div>
+
 									{/* System Information */}
 									<div className="space-y-4">
 										<h3 className="text-lg font-medium">System Information</h3>
@@ -344,17 +348,13 @@ export default function EOIDetailsPage() {
 											<div>
 												<Label className="text-sm font-medium">Created At</Label>
 												<p className="text-sm text-muted-foreground">
-													{eoi.createdAt
-														? new Date(eoi.createdAt).toLocaleString()
-														: "-"}
+													{eoi.createdAt ? new Date(eoi.createdAt).toLocaleString() : "-"}
 												</p>
 											</div>
 											<div>
 												<Label className="text-sm font-medium">Updated At</Label>
 												<p className="text-sm text-muted-foreground">
-													{eoi.updatedAt
-														? new Date(eoi.updatedAt).toLocaleString()
-														: "-"}
+													{eoi.updatedAt ? new Date(eoi.updatedAt).toLocaleString() : "-"}
 												</p>
 											</div>
 										</div>
@@ -380,7 +380,9 @@ export default function EOIDetailsPage() {
 										<h3 className="text-lg font-medium">Basic Information</h3>
 										<div className="grid grid-cols-2 gap-4">
 											<div className="space-y-2">
-												<Label htmlFor="edit-title">Title <span className="text-destructive">*</span></Label>
+												<Label htmlFor="edit-title">
+													Title <span className="text-destructive">*</span>
+												</Label>
 												<Input
 													id="edit-title"
 													value={updateForm.title || ""}
@@ -388,7 +390,9 @@ export default function EOIDetailsPage() {
 												/>
 											</div>
 											<div className="space-y-2">
-												<Label htmlFor="edit-organization">Organization <span className="text-destructive">*</span></Label>
+												<Label htmlFor="edit-organization">
+													Organization <span className="text-destructive">*</span>
+												</Label>
 												<Input
 													id="edit-organization"
 													value={updateForm.organization || ""}
@@ -403,7 +407,9 @@ export default function EOIDetailsPage() {
 										<h3 className="text-lg font-medium">Dates</h3>
 										<div className="grid grid-cols-2 gap-4">
 											<div className="space-y-2">
-												<Label htmlFor="edit-submissionDate">Submission Date <span className="text-destructive">*</span></Label>
+												<Label htmlFor="edit-submissionDate">
+													Submission Date <span className="text-destructive">*</span>
+												</Label>
 												<Input
 													id="edit-submissionDate"
 													type="date"
@@ -412,7 +418,9 @@ export default function EOIDetailsPage() {
 												/>
 											</div>
 											<div className="space-y-2">
-												<Label htmlFor="edit-deadline">Deadline <span className="text-destructive">*</span></Label>
+												<Label htmlFor="edit-deadline">
+													Deadline <span className="text-destructive">*</span>
+												</Label>
 												<Input
 													id="edit-deadline"
 													type="date"
@@ -482,13 +490,18 @@ export default function EOIDetailsPage() {
 																				}`}
 																			>
 																				{isSelected && (
-																					<Icon icon="solar:check-bold-duotone" size={12} className="text-primary-foreground" />
+																					<Icon
+																						icon="solar:check-bold-duotone"
+																						size={12}
+																						className="text-primary-foreground"
+																					/>
 																				)}
 																			</div>
 																			<Avatar className="h-10 w-10">
 																				<AvatarImage src={staff.profileImage || staff.avatar} />
 																				<AvatarFallback>
-																					{(staff.firstName?.[0] || '')}{(staff.lastName?.[0] || '')}
+																					{staff.firstName?.[0] || ""}
+																					{staff.lastName?.[0] || ""}
 																				</AvatarFallback>
 																			</Avatar>
 																			<div className="flex-1">
@@ -507,7 +520,7 @@ export default function EOIDetailsPage() {
 															})}
 													</div>
 													<Text variant="body2" className="text-muted-foreground">
-														{selectedStaff.length} staff member{selectedStaff.length !== 1 ? 's' : ''} selected
+														{selectedStaff.length} staff member{selectedStaff.length !== 1 ? "s" : ""} selected
 													</Text>
 												</>
 											)}
@@ -536,7 +549,9 @@ export default function EOIDetailsPage() {
 									<div className="space-y-4">
 										<h3 className="text-lg font-medium">Description</h3>
 										<div className="space-y-2">
-											<Label htmlFor="edit-description">Description <span className="text-destructive">*</span></Label>
+											<Label htmlFor="edit-description">
+												Description <span className="text-destructive">*</span>
+											</Label>
 											<Textarea
 												id="edit-description"
 												value={updateForm.description || ""}
@@ -556,7 +571,7 @@ export default function EOIDetailsPage() {
 													onChange={(e) => setNewRequirement(e.target.value)}
 													placeholder="Add a requirement"
 													onKeyPress={(e) => {
-														if (e.key === 'Enter') {
+														if (e.key === "Enter") {
 															e.preventDefault();
 															handleAddRequirement();
 														}
@@ -587,12 +602,35 @@ export default function EOIDetailsPage() {
 										</div>
 									</div>
 
+									<div className="space-y-4">
+										<h3 className="text-lg font-medium">Attached File</h3>
+										<DocumentAttachmentField
+											label="EOI Attachment"
+											fileData={updateForm.attachedDocument}
+											fileName={updateForm.attachedDocumentName}
+											viewerId={String(eoi.dbId || eoi.id)}
+											defaultName="eoi-attachment"
+											editable
+											onChange={({ fileData, fileName }) =>
+												setUpdateForm((prev) => ({
+													...prev,
+													attachedDocument: fileData,
+													attachedDocumentName: fileName,
+												}))
+											}
+										/>
+									</div>
+
 									<div className="flex justify-end gap-2 mt-6">
-										<Button variant="outline" onClick={() => {
-											setUpdateForm(eoi); // Reset form
-											setSelectedStaff(eoi.assignedTo ? eoi.assignedTo.split(", ").filter(Boolean) : []);
-											handleTabChange("view");
-										}} disabled={isUpdating}>
+										<Button
+											variant="outline"
+											onClick={() => {
+												setUpdateForm(eoi); // Reset form
+												setSelectedStaff(eoi.assignedTo ? eoi.assignedTo.split(", ").filter(Boolean) : []);
+												handleTabChange("view");
+											}}
+											disabled={isUpdating}
+										>
 											Cancel
 										</Button>
 										<Button onClick={handleUpdate} disabled={isUpdating}>

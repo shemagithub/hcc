@@ -8,6 +8,7 @@ import { Label } from "@/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { Textarea } from "@/ui/textarea";
 import { toast } from "sonner";
+import PhoneInput from "@/components/phone-input";
 import staffService from "@/api/services/staffService";
 import departmentService from "@/api/services/departmentService";
 import roleService from "@/api/services/roleService";
@@ -41,6 +42,9 @@ const CONTROL_PANELS = [
 	{ value: "logistic-project", label: "Logistic Project Control Panel" },
 	{ value: "department-director", label: "Department Director Control Panel" },
 	{ value: "project-manager", label: "Project Manager Control Panel" },
+	{ value: "contributor", label: "Contributor Control Panel" },
+	{ value: "viewer", label: "Viewer Control Panel" },
+	{ value: "project-team", label: "Project Team Portal" },
 	{ value: "team-skills", label: "Team Skills Control Panel" },
 	{ value: "employee", label: "Employee Control Panel" },
 	{ value: "driver", label: "Driver Control Panel" },
@@ -51,56 +55,71 @@ const ROLE_DEFINITIONS = {
 	admin: {
 		name: "Administrator",
 		description: "Full system access with all permissions",
-		permissions: ["user_management", "system_settings", "data_export", "audit_logs", "role_management", "project_management", "financial_access", "report_generation"],
-		departments: ["Engineering", "Marketing", "Sales", "HR", "Finance", "Operations", "Customer Service", "IT"]
+		permissions: [
+			"user_management",
+			"system_settings",
+			"data_export",
+			"audit_logs",
+			"role_management",
+			"project_management",
+			"financial_access",
+			"report_generation",
+		],
+		departments: ["Engineering", "Marketing", "Sales", "HR", "Finance", "Operations", "Customer Service", "IT"],
 	},
 	manager: {
 		name: "Manager",
 		description: "Department management and team oversight",
 		permissions: ["team_management", "project_management", "report_generation", "client_communication"],
-		departments: ["Engineering", "Marketing", "Sales", "HR", "Finance", "Operations", "Customer Service", "IT"]
+		departments: ["Engineering", "Marketing", "Sales", "HR", "Finance", "Operations", "Customer Service", "IT"],
 	},
 	project_manager: {
 		name: "Project Manager",
 		description: "Manage projects and team members",
-		permissions: ["project_management", "team_management", "task_assignment", "report_generation", "client_communication"],
-		departments: ["Engineering", "Operations", "IT"]
+		permissions: [
+			"project_management",
+			"team_management",
+			"task_assignment",
+			"report_generation",
+			"client_communication",
+		],
+		departments: ["Engineering", "Operations", "IT"],
 	},
 	team_lead: {
 		name: "Team Lead",
 		description: "Lead team members and manage tasks",
 		permissions: ["team_management", "task_assignment", "project_view", "report_view"],
-		departments: ["Engineering", "Marketing", "Sales", "Operations", "IT"]
+		departments: ["Engineering", "Marketing", "Sales", "Operations", "IT"],
 	},
 	employee: {
 		name: "Employee",
 		description: "Standard employee access",
 		permissions: ["project_view", "task_view", "profile_edit", "time_tracking"],
-		departments: ["Engineering", "Marketing", "Sales", "HR", "Finance", "Operations", "Customer Service", "IT"]
+		departments: ["Engineering", "Marketing", "Sales", "HR", "Finance", "Operations", "Customer Service", "IT"],
 	},
 	viewer: {
 		name: "Viewer",
 		description: "Read-only access to most features",
 		permissions: ["project_view", "report_view", "profile_view"],
-		departments: ["Engineering", "Marketing", "Sales", "HR", "Finance", "Operations", "Customer Service", "IT"]
-	}
+		departments: ["Engineering", "Marketing", "Sales", "HR", "Finance", "Operations", "Customer Service", "IT"],
+	},
 } as const;
 
 // Department definitions
 const DEPARTMENT_DEFINITIONS = {
-	"Engineering": { name: "Engineering", description: "Software development and technical operations" },
-	"Marketing": { name: "Marketing", description: "Brand promotion and customer acquisition" },
-	"Sales": { name: "Sales", description: "Client relations and revenue generation" },
-	"HR": { name: "Human Resources", description: "Employee management and organizational development" },
-	"Finance": { name: "Finance", description: "Financial planning and accounting" },
-	"Operations": { name: "Operations", description: "Business operations and logistics" },
+	Engineering: { name: "Engineering", description: "Software development and technical operations" },
+	Marketing: { name: "Marketing", description: "Brand promotion and customer acquisition" },
+	Sales: { name: "Sales", description: "Client relations and revenue generation" },
+	HR: { name: "Human Resources", description: "Employee management and organizational development" },
+	Finance: { name: "Finance", description: "Financial planning and accounting" },
+	Operations: { name: "Operations", description: "Business operations and logistics" },
 	"Customer Service": { name: "Customer Service", description: "Client support and satisfaction" },
-	"IT": { name: "Information Technology", description: "Technical infrastructure and support" }
+	IT: { name: "Information Technology", description: "Technical infrastructure and support" },
 } as const;
 
 export default function CreateStaffPage() {
 	const navigate = useNavigate();
-		const [formData, setFormData] = useState<CreateStaffForm>({
+	const [formData, setFormData] = useState<CreateStaffForm>({
 		firstName: "",
 		lastName: "",
 		email: "",
@@ -138,8 +157,8 @@ export default function CreateStaffPage() {
 				setRoles(rolesResponse.data || []);
 				setIsLoadingRoles(false);
 			} catch (error) {
-				console.error('Error loading data:', error);
-				toast.error('Failed to load departments or roles');
+				console.error("Error loading data:", error);
+				toast.error("Failed to load departments or roles");
 				setIsLoadingDepartments(false);
 				setIsLoadingRoles(false);
 			}
@@ -158,7 +177,7 @@ export default function CreateStaffPage() {
 
 		// Handle department selection
 		if (field === "departmentId" && value) {
-			const selectedDept = departments.find(dept => dept.id === value);
+			const selectedDept = departments.find((dept) => dept.id === value);
 			if (selectedDept) {
 				setFormData((prev) => ({
 					...prev,
@@ -227,7 +246,7 @@ export default function CreateStaffPage() {
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
-		
+
 		if (!validateForm()) {
 			toast.error("Please fix the errors before submitting");
 			return;
@@ -253,10 +272,10 @@ export default function CreateStaffPage() {
 			};
 
 			const response = await staffService.createStaff(createData);
-			
+
 			if (response.success) {
 				toast.success(response.message || "Staff user created successfully!");
-				
+
 				// Reset form after successful submission
 				setFormData({
 					firstName: "",
@@ -328,9 +347,7 @@ export default function CreateStaffPage() {
 										required
 										className={errors.firstName ? "border-destructive" : ""}
 									/>
-									{errors.firstName && (
-										<p className="text-sm text-destructive">{errors.firstName}</p>
-									)}
+									{errors.firstName && <p className="text-sm text-destructive">{errors.firstName}</p>}
 								</div>
 								<div className="space-y-2">
 									<Label htmlFor="lastName">
@@ -344,9 +361,7 @@ export default function CreateStaffPage() {
 										required
 										className={errors.lastName ? "border-destructive" : ""}
 									/>
-									{errors.lastName && (
-										<p className="text-sm text-destructive">{errors.lastName}</p>
-									)}
+									{errors.lastName && <p className="text-sm text-destructive">{errors.lastName}</p>}
 								</div>
 							</div>
 						</div>
@@ -368,19 +383,15 @@ export default function CreateStaffPage() {
 										required
 										className={errors.email ? "border-destructive" : ""}
 									/>
-									{errors.email && (
-										<p className="text-sm text-destructive">{errors.email}</p>
-									)}
+									{errors.email && <p className="text-sm text-destructive">{errors.email}</p>}
 								</div>
 								<div className="space-y-2">
-									<Label htmlFor="phone">
-										Phone Number
-									</Label>
-									<Input
+									<Label htmlFor="phone">Phone Number</Label>
+									<PhoneInput
 										id="phone"
 										value={formData.phone}
-										onChange={(e) => handleInputChange("phone", e.target.value)}
-										placeholder="Enter phone number"
+										onChange={(phone) => handleInputChange("phone", phone)}
+										placeholder="788 123 456"
 									/>
 								</div>
 							</div>
@@ -403,9 +414,7 @@ export default function CreateStaffPage() {
 										required
 										className={errors.password ? "border-destructive" : ""}
 									/>
-									{errors.password && (
-										<p className="text-sm text-destructive">{errors.password}</p>
-									)}
+									{errors.password && <p className="text-sm text-destructive">{errors.password}</p>}
 									<p className="text-xs text-muted-foreground">
 										Must be at least 8 characters with uppercase, lowercase, and number
 									</p>
@@ -423,9 +432,7 @@ export default function CreateStaffPage() {
 										required
 										className={errors.confirmPassword ? "border-destructive" : ""}
 									/>
-									{errors.confirmPassword && (
-										<p className="text-sm text-destructive">{errors.confirmPassword}</p>
-									)}
+									{errors.confirmPassword && <p className="text-sm text-destructive">{errors.confirmPassword}</p>}
 								</div>
 							</div>
 						</div>
@@ -438,30 +445,34 @@ export default function CreateStaffPage() {
 									<Label htmlFor="department">
 										Department <span className="text-destructive">*</span>
 									</Label>
-									<Select 
-										value={formData.departmentId?.toString() || ""} 
+									<Select
+										value={formData.departmentId?.toString() || ""}
 										onValueChange={(value) => handleInputChange("departmentId", parseInt(value))}
 									>
 										<SelectTrigger className={errors.department ? "border-destructive" : ""}>
-											<SelectValue placeholder={isLoadingDepartments ? "Loading departments..." : "Select department"} />
+											<SelectValue
+												placeholder={isLoadingDepartments ? "Loading departments..." : "Select department"}
+											/>
 										</SelectTrigger>
 										<SelectContent>
 											{isLoadingDepartments ? (
-												<SelectItem value="__loading__" disabled>Loading departments...</SelectItem>
+												<SelectItem value="__loading__" disabled>
+													Loading departments...
+												</SelectItem>
 											) : departments.length === 0 ? (
-												<SelectItem value="__no_departments__" disabled>No departments available</SelectItem>
+												<SelectItem value="__no_departments__" disabled>
+													No departments available
+												</SelectItem>
 											) : (
 												departments.map((dept) => (
 													<SelectItem key={dept.id} value={dept.id.toString()}>
-														{dept.name} {dept.departmentCode ? `(${dept.departmentCode})` : ''}
+														{dept.name} {dept.departmentCode ? `(${dept.departmentCode})` : ""}
 													</SelectItem>
 												))
 											)}
 										</SelectContent>
 									</Select>
-									{errors.department && (
-										<p className="text-sm text-destructive">{errors.department}</p>
-									)}
+									{errors.department && <p className="text-sm text-destructive">{errors.department}</p>}
 								</div>
 								<div className="space-y-2">
 									<Label htmlFor="position">
@@ -475,9 +486,7 @@ export default function CreateStaffPage() {
 										required
 										className={errors.position ? "border-destructive" : ""}
 									/>
-									{errors.position && (
-										<p className="text-sm text-destructive">{errors.position}</p>
-									)}
+									{errors.position && <p className="text-sm text-destructive">{errors.position}</p>}
 								</div>
 							</div>
 						</div>
@@ -496,7 +505,9 @@ export default function CreateStaffPage() {
 										</SelectTrigger>
 										<SelectContent>
 											{isLoadingRoles ? (
-												<SelectItem value="__loading__" disabled>Loading roles...</SelectItem>
+												<SelectItem value="__loading__" disabled>
+													Loading roles...
+												</SelectItem>
 											) : roles.length === 0 ? (
 												Object.entries(ROLE_DEFINITIONS).map(([key, role]) => (
 													<SelectItem key={key} value={key}>
@@ -506,7 +517,7 @@ export default function CreateStaffPage() {
 											) : (
 												roles.map((role) => (
 													<SelectItem key={role.id} value={role.name}>
-														{role.name} {role.description ? `- ${role.description}` : ''}
+														{role.name} {role.description ? `- ${role.description}` : ""}
 													</SelectItem>
 												))
 											)}
@@ -514,10 +525,11 @@ export default function CreateStaffPage() {
 									</Select>
 								</div>
 								<div className="space-y-2">
-									<Label htmlFor="controlPanel">
-										Control Panel
-									</Label>
-									<Select value={formData.controlPanel || "__none__"} onValueChange={(value) => handleInputChange("controlPanel", value)}>
+									<Label htmlFor="controlPanel">Control Panel</Label>
+									<Select
+										value={formData.controlPanel || "__none__"}
+										onValueChange={(value) => handleInputChange("controlPanel", value)}
+									>
 										<SelectTrigger>
 											<SelectValue placeholder="Select control panel (optional)" />
 										</SelectTrigger>
@@ -552,9 +564,7 @@ export default function CreateStaffPage() {
 							{formData.role && (
 								<div className="mt-4 p-4 bg-muted/50 rounded-lg">
 									<h4 className="font-medium text-sm mb-2">Role Information</h4>
-									<p className="text-sm text-muted-foreground mb-2">
-										{ROLE_DEFINITIONS[formData.role]?.description}
-									</p>
+									<p className="text-sm text-muted-foreground mb-2">{ROLE_DEFINITIONS[formData.role]?.description}</p>
 									<div className="text-xs text-muted-foreground">
 										<strong>Permissions:</strong> {ROLE_DEFINITIONS[formData.role]?.permissions.join(", ")}
 									</div>
@@ -579,7 +589,12 @@ export default function CreateStaffPage() {
 
 						{/* Form Actions */}
 						<div className="flex justify-end space-x-4 pt-6 border-t">
-							<Button type="button" variant="outline" onClick={() => navigate("/teams/staff-users")} disabled={isSubmitting}>
+							<Button
+								type="button"
+								variant="outline"
+								onClick={() => navigate("/teams/staff-users")}
+								disabled={isSubmitting}
+							>
 								Cancel
 							</Button>
 							<Button type="submit" disabled={isSubmitting}>

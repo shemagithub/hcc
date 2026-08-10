@@ -2,25 +2,81 @@ import { Icon } from "@/components/icon";
 import type { NavProps } from "@/components/nav";
 import { Badge } from "@/ui/badge";
 
-export const frontendNavData: NavProps["data"] = [
+export const superadminNavData: NavProps["data"] = [
 	{
-		name: "sys.nav.dashboard",
+		name: "sys.nav.super_admin",
 		items: [
 			{
-				title: "sys.nav.dashboard.overview",
-				path: "/dashboard",
-				icon: <Icon icon="solar:chart-2-bold-duotone" size="24" />,
+				title: "sys.nav.superadmin.dashboard",
+				path: "/superadmin-dashboard",
+				icon: <Icon icon="solar:shield-user-bold-duotone" size="24" />,
+			},
+			{
+				title: "sys.nav.superadmin.mailbox",
+				path: "/superadmin/mailbox",
+				icon: <Icon icon="solar:mailbox-bold-duotone" size="24" />,
+				info: <Badge variant="warning">2</Badge>,
+			},
+			{
+				title: "Manage All Projects",
+				path: "/projects/implementation",
+				icon: <Icon icon="solar:settings-bold-duotone" size="24" />,
+			},
+			{
+				title: "Roles & Permissions",
+				path: "/settings/permissions",
+				icon: <Icon icon="solar:shield-keyhole-bold-duotone" size="24" />,
+			},
+			{
+				title: "My Leave",
+				path: "/leave",
+				icon: <Icon icon="solar:calendar-mark-bold-duotone" size="24" />,
+			},
+			{
+				title: "Leave Management",
+				path: "/leave/manage",
+				icon: <Icon icon="solar:calendar-bold-duotone" size="24" />,
+			},
+			{
+				title: "sys.nav.superadmin.contracts",
+				path: "/contracts",
+				icon: <Icon icon="solar:document-bold-duotone" size="24" />,
+				children: [
+					{
+						title: "sys.nav.superadmin.contracts_all",
+						path: "/contracts",
+						icon: <Icon icon="solar:document-bold-duotone" size="20" />,
+					},
+					{
+						title: "sys.nav.superadmin.contracts_approvals",
+						path: "/contracts/approvals",
+						icon: <Icon icon="solar:checklist-bold-duotone" size="20" />,
+					},
+					{
+						title: "sys.nav.superadmin.contracts_create",
+						path: "/contracts/create",
+						icon: <Icon icon="solar:document-add-bold-duotone" size="20" />,
+					},
+					{
+						title: "sys.nav.superadmin.contracts_schedules",
+						path: "/contracts/schedules",
+						icon: <Icon icon="solar:calendar-bold-duotone" size="20" />,
+					},
+					{
+						title: "sys.nav.superadmin.contracts_renewals",
+						path: "/contracts/renewals",
+						icon: <Icon icon="solar:bell-bing-bold-duotone" size="20" />,
+					},
+				],
 			},
 		],
 	},
+];
+
+export const frontendNavData: NavProps["data"] = [
 	{
 		name: "sys.nav.project_management",
 		items: [
-			{
-				title: "sys.nav.projects.dashboard",
-				path: "/projects/dashboard",
-				icon: <Icon icon="solar:chart-2-bold-duotone" size="24" />,
-			},
 			{
 				title: "sys.nav.projects.opportunities",
 				path: "/projects/opportunities",
@@ -76,6 +132,11 @@ export const frontendNavData: NavProps["data"] = [
 				icon: <Icon icon="solar:document-text-bold-duotone" size="24" />,
 			},
 			{
+				title: "sys.nav.projects.proposal",
+				path: "/projects/proposals",
+				icon: <Icon icon="solar:document-add-bold-duotone" size="24" />,
+			},
+			{
 				title: "sys.nav.projects.implementation",
 				path: "/projects/implementation",
 				icon: <Icon icon="solar:settings-bold-duotone" size="24" />,
@@ -84,6 +145,11 @@ export const frontendNavData: NavProps["data"] = [
 						title: "sys.nav.projects.implementation_all",
 						path: "/projects/implementation",
 						icon: <Icon icon="solar:list-bold-duotone" size="20" />,
+					},
+					{
+						title: "Manage All Projects",
+						path: "/projects/implementation",
+						icon: <Icon icon="solar:settings-bold-duotone" size="20" />,
 					},
 				],
 			},
@@ -128,6 +194,16 @@ export const frontendNavData: NavProps["data"] = [
 						title: "sys.nav.teams.create_staff",
 						path: "/teams/staff-users/create",
 						icon: <Icon icon="solar:user-plus-bold-duotone" size="20" />,
+					},
+					{
+						title: "My Leave",
+						path: "/leave",
+						icon: <Icon icon="solar:calendar-mark-bold-duotone" size="20" />,
+					},
+					{
+						title: "Leave Management",
+						path: "/leave/manage",
+						icon: <Icon icon="solar:calendar-bold-duotone" size="20" />,
 					},
 				],
 			},
@@ -216,6 +292,28 @@ export const frontendNavData: NavProps["data"] = [
 						title: "sys.nav.finance.reports",
 						path: "/finance/budget/profit-loss",
 						icon: <Icon icon="solar:pie-chart-bold-duotone" size="20" />,
+					},
+				],
+			},
+			{
+				title: "sys.nav.superadmin.contracts",
+				path: "/contracts",
+				icon: <Icon icon="solar:document-bold-duotone" size="24" />,
+				children: [
+					{
+						title: "sys.nav.superadmin.contracts_all",
+						path: "/contracts",
+						icon: <Icon icon="solar:document-bold-duotone" size="20" />,
+					},
+					{
+						title: "sys.nav.superadmin.contracts_approvals",
+						path: "/contracts/approvals",
+						icon: <Icon icon="solar:checklist-bold-duotone" size="20" />,
+					},
+					{
+						title: "sys.nav.superadmin.contracts_create",
+						path: "/contracts/create",
+						icon: <Icon icon="solar:document-add-bold-duotone" size="20" />,
 					},
 				],
 			},

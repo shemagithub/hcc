@@ -1,122 +1,27 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Icon } from "@/components/icon";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/ui/dialog";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+	DialogTrigger,
+} from "@/ui/dialog";
 import { Input } from "@/ui/input";
+import { Label } from "@/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ui/table";
-
-interface FundRequest {
-	id: string;
-	title: string;
-	project: string;
-	requestedAmount: number;
-	approvedAmount: number;
-	requestDate: string;
-	approvalDate: string;
-	status: "pending" | "under_review" | "approved" | "rejected" | "disbursed";
-	requestedBy: string;
-	approvedBy: string;
-	purpose: string;
-	justification: string;
-	priority: "low" | "medium" | "high" | "urgent";
-}
-
-const mockFundRequests: FundRequest[] = [
-	{
-		id: "FR-001",
-		title: "Equipment Purchase - Phase 1",
-		project: "Smart City Infrastructure Development",
-		requestedAmount: 500000,
-		approvedAmount: 450000,
-		requestDate: "2024-01-15",
-		approvalDate: "2024-01-20",
-		status: "disbursed",
-		requestedBy: "John Smith",
-		approvedBy: "Finance Director",
-		purpose: "Purchase of IoT sensors and monitoring equipment for smart city infrastructure",
-		justification:
-			"Critical equipment needed for project phase 1 implementation. Delays in procurement will impact project timeline.",
-		priority: "high",
-	},
-	{
-		id: "FR-002",
-		title: "Software Licenses",
-		project: "Renewable Energy Grid Integration",
-		requestedAmount: 75000,
-		approvedAmount: 0,
-		requestDate: "2024-02-01",
-		approvalDate: "",
-		status: "under_review",
-		requestedBy: "Sarah Johnson",
-		approvedBy: "",
-		purpose: "Annual software licenses for grid monitoring and control systems",
-		justification: "Required for continued operation of monitoring systems. Current licenses expire in 30 days.",
-		priority: "urgent",
-	},
-	{
-		id: "FR-003",
-		title: "Training and Certification",
-		project: "Digital Healthcare Platform",
-		requestedAmount: 25000,
-		approvedAmount: 25000,
-		requestDate: "2024-01-25",
-		approvalDate: "2024-01-28",
-		status: "approved",
-		requestedBy: "Mike Chen",
-		approvedBy: "HR Manager",
-		purpose: "Team training for healthcare compliance and security certifications",
-		justification: "Essential for meeting regulatory requirements and ensuring project compliance.",
-		priority: "medium",
-	},
-	{
-		id: "FR-004",
-		title: "Infrastructure Upgrade",
-		project: "Transportation Management System",
-		requestedAmount: 200000,
-		approvedAmount: 0,
-		requestDate: "2024-02-10",
-		approvalDate: "",
-		status: "rejected",
-		requestedBy: "Lisa Wang",
-		approvedBy: "CTO",
-		purpose: "Server infrastructure upgrade to handle increased traffic load",
-		justification: "Current infrastructure cannot handle projected traffic. Upgrade necessary for system stability.",
-		priority: "high",
-	},
-	{
-		id: "FR-005",
-		title: "Marketing and Outreach",
-		project: "Environmental Monitoring System",
-		requestedAmount: 15000,
-		approvedAmount: 10000,
-		requestDate: "2024-01-30",
-		approvalDate: "2024-02-05",
-		status: "disbursed",
-		requestedBy: "David Lee",
-		approvedBy: "Marketing Director",
-		purpose: "Marketing materials and community outreach for environmental awareness",
-		justification: "Important for stakeholder engagement and project visibility in the community.",
-		priority: "low",
-	},
-	{
-		id: "FR-006",
-		title: "Emergency Response Equipment",
-		project: "Smart City Infrastructure Development",
-		requestedAmount: 100000,
-		approvedAmount: 0,
-		requestDate: "2024-02-15",
-		approvalDate: "",
-		status: "pending",
-		requestedBy: "John Smith",
-		approvedBy: "",
-		purpose: "Emergency response equipment for disaster management integration",
-		justification: "Required for emergency response capabilities as per city requirements.",
-		priority: "urgent",
-	},
-];
+import { Textarea } from "@/ui/textarea";
+import fundRequestService, { type FundRequest } from "@/api/services/fundRequestService";
+import projectService, { type Project } from "@/api/services/projectService";
+import { useCurrencyFormat } from "@/hooks/use-currency-format";
+import { resolveProjectDbId } from "@/utils/project-utils";
 
 const statusColors = {
 	pending: "secondary",
@@ -133,66 +38,249 @@ const priorityColors = {
 	urgent: "destructive",
 } as const;
 
+const emptyForm = {
+	projectId: "",
+	title: "",
+	requestedAmount: "",
+	purpose: "",
+	justification: "",
+	priority: "medium" as FundRequest["priority"],
+};
+
 export default function FundRequestsPage() {
+	const { formatCurrency } = useCurrencyFormat();
+	const [requests, setRequests] = useState<FundRequest[]>([]);
+	const [projects, setProjects] = useState<Project[]>([]);
 	const [searchTerm, setSearchTerm] = useState("");
 	const [statusFilter, setStatusFilter] = useState<string>("all");
 	const [selectedRequest, setSelectedRequest] = useState<FundRequest | null>(null);
+	const [isLoading, setIsLoading] = useState(true);
+	const [isSubmitting, setIsSubmitting] = useState(false);
+	const [createOpen, setCreateOpen] = useState(false);
+	const [form, setForm] = useState(emptyForm);
 
-	const filteredRequests = mockFundRequests.filter((request) => {
-		const matchesSearch =
-			request.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-			request.project.toLowerCase().includes(searchTerm.toLowerCase()) ||
-			request.requestedBy.toLowerCase().includes(searchTerm.toLowerCase());
-		const matchesStatus = statusFilter === "all" || request.status === statusFilter;
-		return matchesSearch && matchesStatus;
+	const loadFundRequests = useCallback(async () => {
+		try {
+			setIsLoading(true);
+			const params: { limit: number; status?: string } = { limit: 500 };
+			if (statusFilter !== "all") params.status = statusFilter;
+
+			const response = await fundRequestService.getFundRequests(params);
+			if (response.success && Array.isArray(response.data)) {
+				setRequests(response.data);
+			} else {
+				setRequests([]);
+			}
+		} catch (error: any) {
+			console.error("Error loading fund requests:", error);
+			toast.error(error.message || "Failed to load fund requests");
+			setRequests([]);
+		} finally {
+			setIsLoading(false);
+		}
+	}, [statusFilter]);
+
+	const loadProjects = useCallback(async () => {
+		try {
+			const response = await projectService.getProjects({ limit: 500 });
+			if (response.success && Array.isArray(response.data)) {
+				setProjects(response.data);
+			}
+		} catch (error) {
+			console.error("Error loading projects:", error);
+		}
+	}, []);
+
+	useEffect(() => {
+		loadFundRequests();
+	}, [loadFundRequests]);
+
+	useEffect(() => {
+		loadProjects();
+	}, [loadProjects]);
+
+	const filteredRequests = requests.filter((request) => {
+		if (!searchTerm.trim()) return true;
+		const term = searchTerm.toLowerCase();
+		return (
+			request.title?.toLowerCase().includes(term) ||
+			request.projectName?.toLowerCase().includes(term) ||
+			request.requestedByName?.toLowerCase().includes(term) ||
+			request.id?.toLowerCase().includes(term)
+		);
 	});
 
-	const totalRequested = filteredRequests.reduce((sum, request) => sum + request.requestedAmount, 0);
-	const totalApproved = filteredRequests.reduce((sum, request) => sum + request.approvedAmount, 0);
+	const totalRequested = filteredRequests.reduce((sum, request) => sum + (request.requestedAmount || 0), 0);
+	const totalApproved = filteredRequests.reduce((sum, request) => sum + (request.approvedAmount || 0), 0);
 	const pendingRequests = filteredRequests.filter((request) => request.status === "pending").length;
 	const approvedRequests = filteredRequests.filter((request) => request.status === "approved").length;
 	const disbursedRequests = filteredRequests.filter((request) => request.status === "disbursed").length;
 
-	const formatCurrency = (amount: number) => {
-		return new Intl.NumberFormat("en-US", {
-			style: "currency",
-			currency: "USD",
-			minimumFractionDigits: 0,
-		}).format(amount);
-	};
-
-	const getStatusLabel = (status: string) => {
-		return status
+	const getStatusLabel = (status: string) =>
+		status
 			.split("_")
 			.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
 			.join(" ");
-	};
 
-	const getPriorityLabel = (priority: string) => {
-		return priority.charAt(0).toUpperCase() + priority.slice(1);
-	};
+	const getPriorityLabel = (priority: string) => priority.charAt(0).toUpperCase() + priority.slice(1);
 
 	const getApprovalRate = () => {
-		const totalRequests = filteredRequests.length;
+		const total = filteredRequests.length;
 		const approvedCount = approvedRequests + disbursedRequests;
-		return totalRequests > 0 ? Math.round((approvedCount / totalRequests) * 100) : 0;
+		return total > 0 ? Math.round((approvedCount / total) * 100) : 0;
+	};
+
+	const handleCreate = async () => {
+		const projectId = parseInt(form.projectId, 10);
+		const requestedAmount = parseFloat(form.requestedAmount);
+
+		if (!projectId || !form.title.trim() || !form.purpose.trim() || !form.justification.trim()) {
+			toast.error("Please fill in project, title, amount, purpose, and justification");
+			return;
+		}
+		if (Number.isNaN(requestedAmount) || requestedAmount <= 0) {
+			toast.error("Requested amount must be greater than zero");
+			return;
+		}
+
+		try {
+			setIsSubmitting(true);
+			const response = await fundRequestService.createFundRequest({
+				projectId,
+				title: form.title.trim(),
+				requestedAmount,
+				purpose: form.purpose.trim(),
+				justification: form.justification.trim(),
+				priority: form.priority,
+				status: "pending",
+			});
+
+			if (response.success) {
+				toast.success("Fund request submitted successfully");
+				setCreateOpen(false);
+				setForm(emptyForm);
+				await loadFundRequests();
+			}
+		} catch (error: any) {
+			toast.error(error.message || "Failed to submit fund request");
+		} finally {
+			setIsSubmitting(false);
+		}
 	};
 
 	return (
 		<div className="space-y-6">
-			{/* Header */}
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold tracking-tight">Fund Requests</h1>
 					<p className="text-muted-foreground">Manage and track project funding requests and approvals</p>
 				</div>
-				<Button>
-					<Icon icon="solar:add-circle-bold-duotone" className="mr-2 h-4 w-4" />
-					New Fund Request
-				</Button>
+				<Dialog open={createOpen} onOpenChange={setCreateOpen}>
+					<DialogTrigger asChild>
+						<Button>
+							<Icon icon="solar:add-circle-bold-duotone" className="mr-2 h-4 w-4" />
+							New Fund Request
+						</Button>
+					</DialogTrigger>
+					<DialogContent className="max-w-lg">
+						<DialogHeader>
+							<DialogTitle>New Fund Request</DialogTitle>
+							<DialogDescription>Submit a funding request for a project</DialogDescription>
+						</DialogHeader>
+						<div className="space-y-4">
+							<div className="space-y-2">
+								<Label>Project</Label>
+								<Select
+									value={form.projectId}
+									onValueChange={(value) => setForm((prev) => ({ ...prev, projectId: value }))}
+								>
+									<SelectTrigger>
+										<SelectValue placeholder="Select project" />
+									</SelectTrigger>
+									<SelectContent>
+										{projects.map((project) => {
+											const dbId = resolveProjectDbId(project);
+											if (!dbId) return null;
+											return (
+												<SelectItem key={dbId} value={String(dbId)}>
+													{project.name}
+												</SelectItem>
+											);
+										})}
+									</SelectContent>
+								</Select>
+							</div>
+							<div className="space-y-2">
+								<Label>Title</Label>
+								<Input
+									value={form.title}
+									onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
+									placeholder="e.g. Equipment purchase for phase 1"
+								/>
+							</div>
+							<div className="grid grid-cols-2 gap-4">
+								<div className="space-y-2">
+									<Label>Requested Amount</Label>
+									<Input
+										type="number"
+										min="0"
+										step="0.01"
+										value={form.requestedAmount}
+										onChange={(e) => setForm((prev) => ({ ...prev, requestedAmount: e.target.value }))}
+										placeholder="0.00"
+									/>
+								</div>
+								<div className="space-y-2">
+									<Label>Priority</Label>
+									<Select
+										value={form.priority}
+										onValueChange={(value) =>
+											setForm((prev) => ({ ...prev, priority: value as FundRequest["priority"] }))
+										}
+									>
+										<SelectTrigger>
+											<SelectValue />
+										</SelectTrigger>
+										<SelectContent>
+											<SelectItem value="low">Low</SelectItem>
+											<SelectItem value="medium">Medium</SelectItem>
+											<SelectItem value="high">High</SelectItem>
+											<SelectItem value="urgent">Urgent</SelectItem>
+										</SelectContent>
+									</Select>
+								</div>
+							</div>
+							<div className="space-y-2">
+								<Label>Purpose</Label>
+								<Textarea
+									value={form.purpose}
+									onChange={(e) => setForm((prev) => ({ ...prev, purpose: e.target.value }))}
+									placeholder="What will the funds be used for?"
+									rows={2}
+								/>
+							</div>
+							<div className="space-y-2">
+								<Label>Justification</Label>
+								<Textarea
+									value={form.justification}
+									onChange={(e) => setForm((prev) => ({ ...prev, justification: e.target.value }))}
+									placeholder="Why is this funding needed?"
+									rows={3}
+								/>
+							</div>
+						</div>
+						<DialogFooter>
+							<Button variant="outline" onClick={() => setCreateOpen(false)} disabled={isSubmitting}>
+								Cancel
+							</Button>
+							<Button onClick={handleCreate} disabled={isSubmitting}>
+								{isSubmitting ? "Submitting..." : "Submit Request"}
+							</Button>
+						</DialogFooter>
+					</DialogContent>
+				</Dialog>
 			</div>
 
-			{/* Stats Cards */}
 			<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
 				<Card>
 					<CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -236,7 +324,6 @@ export default function FundRequestsPage() {
 				</Card>
 			</div>
 
-			{/* Fund Requests Table */}
 			<Card>
 				<CardHeader>
 					<CardTitle>Fund Requests</CardTitle>
@@ -263,56 +350,73 @@ export default function FundRequestsPage() {
 								<SelectItem value="disbursed">Disbursed</SelectItem>
 							</SelectContent>
 						</Select>
+						<Button variant="outline" size="sm" onClick={loadFundRequests}>
+							<Icon icon="solar:refresh-bold-duotone" className="h-4 w-4 mr-1" />
+							Refresh
+						</Button>
 					</div>
 
-					<Table>
-						<TableHeader>
-							<TableRow>
-								<TableHead>Request</TableHead>
-								<TableHead>Project</TableHead>
-								<TableHead>Amount</TableHead>
-								<TableHead>Status</TableHead>
-								<TableHead>Priority</TableHead>
-								<TableHead>Requested By</TableHead>
-								<TableHead>Date</TableHead>
-								<TableHead>Actions</TableHead>
-							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{filteredRequests.map((request) => (
-								<TableRow key={request.id}>
-									<TableCell>
-										<div>
-											<div className="font-medium">{request.title}</div>
-											<div className="text-sm text-muted-foreground">{request.id}</div>
-										</div>
-									</TableCell>
-									<TableCell>{request.project}</TableCell>
-									<TableCell>
-										<div className="space-y-1">
-											<div className="font-medium">{formatCurrency(request.requestedAmount)}</div>
-											{request.approvedAmount > 0 && (
-												<div className="text-sm text-green-600">Approved: {formatCurrency(request.approvedAmount)}</div>
-											)}
-										</div>
-									</TableCell>
-									<TableCell>
-										<Badge variant={statusColors[request.status]}>{getStatusLabel(request.status)}</Badge>
-									</TableCell>
-									<TableCell>
-										<Badge variant={priorityColors[request.priority]}>{getPriorityLabel(request.priority)}</Badge>
-									</TableCell>
-									<TableCell>{request.requestedBy}</TableCell>
-									<TableCell>
-										<div className="text-sm">
-											<div>Request: {request.requestDate}</div>
-											{request.approvalDate && (
-												<div className="text-muted-foreground">Approval: {request.approvalDate}</div>
-											)}
-										</div>
-									</TableCell>
-									<TableCell>
-										<div className="flex items-center space-x-2">
+					{isLoading ? (
+						<div className="py-12 text-center text-muted-foreground">
+							<Icon icon="solar:loading-circle-bold-duotone" size={28} className="animate-spin mx-auto mb-2" />
+							Loading fund requests...
+						</div>
+					) : filteredRequests.length === 0 ? (
+						<div className="py-12 text-center text-muted-foreground">
+							<Icon icon="solar:wallet-money-bold-duotone" size={40} className="mx-auto mb-3 opacity-50" />
+							<p>No fund requests found.</p>
+							<p className="text-sm mt-1">Submit a new fund request to get started.</p>
+						</div>
+					) : (
+						<Table>
+							<TableHeader>
+								<TableRow>
+									<TableHead>Request</TableHead>
+									<TableHead>Project</TableHead>
+									<TableHead>Amount</TableHead>
+									<TableHead>Status</TableHead>
+									<TableHead>Priority</TableHead>
+									<TableHead>Requested By</TableHead>
+									<TableHead>Date</TableHead>
+									<TableHead>Actions</TableHead>
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{filteredRequests.map((request) => (
+									<TableRow key={request.dbId || request.id}>
+										<TableCell>
+											<div>
+												<div className="font-medium">{request.title}</div>
+												<div className="text-sm text-muted-foreground">{request.id}</div>
+											</div>
+										</TableCell>
+										<TableCell>{request.projectName || "N/A"}</TableCell>
+										<TableCell>
+											<div className="space-y-1">
+												<div className="font-medium">{formatCurrency(request.requestedAmount)}</div>
+												{(request.approvedAmount || 0) > 0 && (
+													<div className="text-sm text-green-600">
+														Approved: {formatCurrency(request.approvedAmount)}
+													</div>
+												)}
+											</div>
+										</TableCell>
+										<TableCell>
+											<Badge variant={statusColors[request.status]}>{getStatusLabel(request.status)}</Badge>
+										</TableCell>
+										<TableCell>
+											<Badge variant={priorityColors[request.priority]}>{getPriorityLabel(request.priority)}</Badge>
+										</TableCell>
+										<TableCell>{request.requestedByName || "N/A"}</TableCell>
+										<TableCell>
+											<div className="text-sm">
+												<div>Request: {request.requestDate || "N/A"}</div>
+												{request.approvalDate && (
+													<div className="text-muted-foreground">Approval: {request.approvalDate}</div>
+												)}
+											</div>
+										</TableCell>
+										<TableCell>
 											<Dialog>
 												<DialogTrigger asChild>
 													<Button variant="ghost" size="sm" onClick={() => setSelectedRequest(request)}>
@@ -323,63 +427,71 @@ export default function FundRequestsPage() {
 													<DialogHeader>
 														<DialogTitle>{selectedRequest?.title}</DialogTitle>
 														<DialogDescription>
-															{selectedRequest?.id} - {selectedRequest?.project}
+															{selectedRequest?.id} — {selectedRequest?.projectName}
 														</DialogDescription>
 													</DialogHeader>
-													<div className="space-y-4">
-														<div className="grid grid-cols-2 gap-4">
-															<div>
-																<h4 className="font-medium mb-2">Requested Amount</h4>
-																<p className="text-lg font-semibold">
-																	{selectedRequest && formatCurrency(selectedRequest.requestedAmount)}
-																</p>
+													{selectedRequest && (
+														<div className="space-y-4">
+															<div className="grid grid-cols-2 gap-4">
+																<div>
+																	<h4 className="font-medium mb-2">Requested Amount</h4>
+																	<p className="text-lg font-semibold">
+																		{formatCurrency(selectedRequest.requestedAmount)}
+																	</p>
+																</div>
+																<div>
+																	<h4 className="font-medium mb-2">Approved Amount</h4>
+																	<p className="text-lg font-semibold text-green-600">
+																		{selectedRequest.approvedAmount > 0
+																			? formatCurrency(selectedRequest.approvedAmount)
+																			: "Not approved"}
+																	</p>
+																</div>
 															</div>
 															<div>
-																<h4 className="font-medium mb-2">Approved Amount</h4>
-																<p className="text-lg font-semibold text-green-600">
-																	{selectedRequest && selectedRequest.approvedAmount > 0
-																		? formatCurrency(selectedRequest.approvedAmount)
-																		: "Not approved"}
-																</p>
-															</div>
-														</div>
-														<div>
-															<h4 className="font-medium mb-2">Purpose</h4>
-															<p className="text-sm text-muted-foreground">{selectedRequest?.purpose}</p>
-														</div>
-														<div>
-															<h4 className="font-medium mb-2">Justification</h4>
-															<p className="text-sm text-muted-foreground">{selectedRequest?.justification}</p>
-														</div>
-														<div className="grid grid-cols-2 gap-4">
-															<div>
-																<h4 className="font-medium mb-2">Status</h4>
-																<Badge variant={selectedRequest && statusColors[selectedRequest.status]}>
-																	{selectedRequest && getStatusLabel(selectedRequest.status)}
-																</Badge>
+																<h4 className="font-medium mb-2">Purpose</h4>
+																<p className="text-sm text-muted-foreground">{selectedRequest.purpose}</p>
 															</div>
 															<div>
-																<h4 className="font-medium mb-2">Priority</h4>
-																<Badge variant={selectedRequest && priorityColors[selectedRequest.priority]}>
-																	{selectedRequest && getPriorityLabel(selectedRequest.priority)}
-																</Badge>
+																<h4 className="font-medium mb-2">Justification</h4>
+																<p className="text-sm text-muted-foreground">{selectedRequest.justification}</p>
 															</div>
+															<div className="grid grid-cols-2 gap-4">
+																<div>
+																	<h4 className="font-medium mb-2">Status</h4>
+																	<Badge variant={statusColors[selectedRequest.status]}>
+																		{getStatusLabel(selectedRequest.status)}
+																	</Badge>
+																</div>
+																<div>
+																	<h4 className="font-medium mb-2">Priority</h4>
+																	<Badge variant={priorityColors[selectedRequest.priority]}>
+																		{getPriorityLabel(selectedRequest.priority)}
+																	</Badge>
+																</div>
+															</div>
+															{selectedRequest.approvedByName && (
+																<div>
+																	<h4 className="font-medium mb-2">Approved By</h4>
+																	<p className="text-sm text-muted-foreground">{selectedRequest.approvedByName}</p>
+																</div>
+															)}
+															{selectedRequest.rejectionReason && (
+																<div>
+																	<h4 className="font-medium mb-2 text-red-600">Rejection Reason</h4>
+																	<p className="text-sm text-muted-foreground">{selectedRequest.rejectionReason}</p>
+																</div>
+															)}
 														</div>
-													</div>
+													)}
 												</DialogContent>
 											</Dialog>
-											<Button variant="ghost" size="sm">
-												<Icon icon="solar:edit-bold-duotone" className="h-4 w-4" />
-											</Button>
-											<Button variant="ghost" size="sm">
-												<Icon icon="solar:download-bold-duotone" className="h-4 w-4" />
-											</Button>
-										</div>
-									</TableCell>
-								</TableRow>
-							))}
-						</TableBody>
-					</Table>
+										</TableCell>
+									</TableRow>
+								))}
+							</TableBody>
+						</Table>
+					)}
 				</CardContent>
 			</Card>
 		</div>

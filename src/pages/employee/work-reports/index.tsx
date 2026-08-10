@@ -12,9 +12,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/tabs";
 import { toast } from "sonner";
 import workReportService, { type WorkReport } from "@/api/services/workReportService";
 import { useStaffInfo } from "@/store/staffStore";
+import { usePortalBasePath } from "@/hooks/use-portal-base-path";
 
 export default function WorkReportsPage() {
 	const navigate = useNavigate();
+	const portalBase = usePortalBasePath();
 	const staff = useStaffInfo();
 	const [searchTerm, setSearchTerm] = useState("");
 	const [typeFilter, setTypeFilter] = useState("all");
@@ -46,8 +48,9 @@ export default function WorkReportsPage() {
 		}
 	};
 
-	const filteredReports = reports.filter(report => {
-		const matchesSearch = !searchTerm || 
+	const filteredReports = reports.filter((report) => {
+		const matchesSearch =
+			!searchTerm ||
 			report.progressSummary?.toLowerCase().includes(searchTerm.toLowerCase()) ||
 			report.projectName?.toLowerCase().includes(searchTerm.toLowerCase());
 		const matchesType = typeFilter === "all" || report.reportType === typeFilter;
@@ -59,7 +62,7 @@ export default function WorkReportsPage() {
 			daily: "Daily",
 			weekly: "Weekly",
 			monthly: "Monthly",
-			milestone: "Milestone"
+			milestone: "Milestone",
 		};
 		return typeMap[type] || type;
 	};
@@ -69,22 +72,22 @@ export default function WorkReportsPage() {
 			draft: "Draft",
 			submitted: "Submitted",
 			reviewed: "Reviewed",
-			approved: "Approved"
+			approved: "Approved",
 		};
 		return statusMap[status] || status;
 	};
 
 	const getStatusVariant = (status: string) => {
 		switch (status) {
-			case 'approved':
-				return 'success';
-			case 'submitted':
-			case 'reviewed':
-				return 'warning';
-			case 'draft':
-				return 'secondary';
+			case "approved":
+				return "success";
+			case "submitted":
+			case "reviewed":
+				return "warning";
+			case "draft":
+				return "secondary";
 			default:
-				return 'secondary';
+				return "secondary";
 		}
 	};
 
@@ -93,28 +96,26 @@ export default function WorkReportsPage() {
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Work Reports</h1>
-					<Text className="text-gray-600 mt-1">
-						Submit and manage your work reports
-					</Text>
+					<Text className="text-gray-600 mt-1">Submit and manage your work reports</Text>
 				</div>
 				<div className="flex items-center gap-3">
-					<Button 
+					<Button
 						variant="outline"
 						onClick={() => {
 							const staffId = staff?.id || staff?.dbId;
 							if (staffId) {
-								window.open(`/team-skills/employees/${staffId}`, '_blank');
+								window.open(`/team-skills/employees/${staffId}`, "_blank");
 							}
 						}}
 					>
 						<Icon icon="solar:diagram-bold-duotone" size={16} className="mr-2" />
 						View in Team Skills
 					</Button>
-					<Button onClick={() => navigate("/employee/dashboard")}>
+					<Button onClick={() => navigate(`${portalBase}/dashboard`)}>
 						<Icon icon="solar:arrow-left-bold-duotone" size={16} className="mr-2" />
 						Back to Dashboard
 					</Button>
-					<Button onClick={() => navigate("/employee/work-reports/create")}>
+					<Button onClick={() => navigate(`${portalBase}/work-reports/create`)}>
 						<Icon icon="solar:add-circle-bold-duotone" size={16} className="mr-2" />
 						Create Report
 					</Button>
@@ -125,11 +126,7 @@ export default function WorkReportsPage() {
 			<Card>
 				<CardContent className="pt-6">
 					<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-						<Input
-							placeholder="Search reports..."
-							value={searchTerm}
-							onChange={(e) => setSearchTerm(e.target.value)}
-						/>
+						<Input placeholder="Search reports..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
 						<Select value={typeFilter} onValueChange={setTypeFilter}>
 							<SelectTrigger>
 								<SelectValue placeholder="Filter by type" />
@@ -186,9 +183,7 @@ export default function WorkReportsPage() {
 											{report.reportDate ? new Date(report.reportDate).toLocaleDateString() : "N/A"}
 										</TableCell>
 										<TableCell>
-											<Badge variant={getStatusVariant(report.status)}>
-												{getStatusLabel(report.status)}
-											</Badge>
+											<Badge variant={getStatusVariant(report.status)}>{getStatusLabel(report.status)}</Badge>
 										</TableCell>
 										<TableCell>{report.reviewedByName || "Not reviewed"}</TableCell>
 										<TableCell>
@@ -199,7 +194,7 @@ export default function WorkReportsPage() {
 													// Prioritize dbId (numeric ID) for navigation
 													const reportIdToUse = report.dbId || report.reportId || report.id;
 													if (reportIdToUse) {
-														navigate(`/employee/work-reports/${reportIdToUse}`);
+														navigate(`${portalBase}/work-reports/${reportIdToUse}`);
 													}
 												}}
 											>

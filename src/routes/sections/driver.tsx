@@ -43,11 +43,13 @@ export const driverRoutes: RouteObject[] = [
 			// Collaboration
 			{
 				path: "collaboration",
-				children: [
-					{ path: "messenger", element: Component("/pages/collaboration/messenger") },
-				],
+				children: [{ path: "messenger", element: Component("/pages/collaboration/messenger") }],
 			},
 			// Profile & Settings
+			{ path: "leave", element: Component("/pages/employee/leave") },
+			{ path: "leave/request", element: Component("/pages/employee/leave/request") },
+			{ path: "leave/manage", element: Component("/pages/leave/manage") },
+			{ path: "leave/:id", element: Component("/pages/employee/leave/[id]") },
 			{ path: "profile", element: Component("/pages/management/user/profile") },
 		],
 	},

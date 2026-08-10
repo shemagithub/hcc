@@ -12,6 +12,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import projectService, { type Project as ProjectType } from "@/api/services/projectService";
+import { resolveProjectRouteId } from "@/utils/project-utils";
 
 type Project = ProjectType;
 
@@ -78,10 +79,10 @@ export default function AllProjects() {
 			if (statusFilter !== "All") {
 				// Map frontend status to backend status
 				const statusMapReverse: Record<string, string> = {
-					"Ongoing": "ongoing",
-					"Completed": "completed",
-					"Overdue": "overdue",
-					"Planning": "planning",
+					Ongoing: "ongoing",
+					Completed: "completed",
+					Overdue: "overdue",
+					Planning: "planning",
 					"Near Completion": "near_completion",
 				};
 				params.status = statusMapReverse[statusFilter] || statusFilter.toLowerCase();
@@ -97,7 +98,7 @@ export default function AllProjects() {
 
 			const response = await projectService.getProjects(params);
 			setProjects(response?.data || []);
-			
+
 			if (response?.stats) {
 				setStats(response.stats);
 			}
@@ -178,6 +179,13 @@ export default function AllProjects() {
 		navigate(`/projects/${idToUse}?tab=view`);
 	};
 
+	const handleManageProject = (project: Project) => {
+		const routeId = resolveProjectRouteId(project);
+		if (routeId) {
+			navigate(`/projects/implementation/${routeId}`);
+		}
+	};
+
 	// Handle edit project
 	const handleEditProject = (project: Project) => {
 		const idToUse = project.dbId || project.id;
@@ -231,54 +239,54 @@ export default function AllProjects() {
 			<div className="grid grid-cols-1 md:grid-cols-4 gap-4">
 				<Card>
 					<CardContent className="p-4">
-							<div className="flex items-center gap-2">
-								<Icon icon="solar:folder-bold-duotone" size={24} className="text-blue-500" />
-								<div>
-									<Text className="text-2xl font-bold">{stats.total}</Text>
-									<Text variant="body2" className="text-muted-foreground">
-										Total Projects
-									</Text>
-								</div>
+						<div className="flex items-center gap-2">
+							<Icon icon="solar:folder-bold-duotone" size={24} className="text-blue-500" />
+							<div>
+								<Text className="text-2xl font-bold">{stats.total}</Text>
+								<Text variant="body2" className="text-muted-foreground">
+									Total Projects
+								</Text>
 							</div>
+						</div>
 					</CardContent>
 				</Card>
 				<Card>
 					<CardContent className="p-4">
-							<div className="flex items-center gap-2">
-								<Icon icon="solar:play-circle-bold-duotone" size={24} className="text-green-500" />
-								<div>
-									<Text className="text-2xl font-bold">{stats.ongoing}</Text>
-									<Text variant="body2" className="text-muted-foreground">
-										Ongoing
-									</Text>
-								</div>
+						<div className="flex items-center gap-2">
+							<Icon icon="solar:play-circle-bold-duotone" size={24} className="text-green-500" />
+							<div>
+								<Text className="text-2xl font-bold">{stats.ongoing}</Text>
+								<Text variant="body2" className="text-muted-foreground">
+									Ongoing
+								</Text>
 							</div>
+						</div>
 					</CardContent>
 				</Card>
 				<Card>
 					<CardContent className="p-4">
-							<div className="flex items-center gap-2">
-								<Icon icon="solar:check-circle-bold-duotone" size={24} className="text-purple-500" />
-								<div>
-									<Text className="text-2xl font-bold">{stats.completed}</Text>
-									<Text variant="body2" className="text-muted-foreground">
-										Completed
-									</Text>
-								</div>
+						<div className="flex items-center gap-2">
+							<Icon icon="solar:check-circle-bold-duotone" size={24} className="text-purple-500" />
+							<div>
+								<Text className="text-2xl font-bold">{stats.completed}</Text>
+								<Text variant="body2" className="text-muted-foreground">
+									Completed
+								</Text>
 							</div>
+						</div>
 					</CardContent>
 				</Card>
 				<Card>
 					<CardContent className="p-4">
-							<div className="flex items-center gap-2">
-								<Icon icon="solar:clock-circle-bold-duotone" size={24} className="text-red-500" />
-								<div>
-									<Text className="text-2xl font-bold">{stats.overdue}</Text>
-									<Text variant="body2" className="text-muted-foreground">
-										Overdue
-									</Text>
-								</div>
+						<div className="flex items-center gap-2">
+							<Icon icon="solar:clock-circle-bold-duotone" size={24} className="text-red-500" />
+							<div>
+								<Text className="text-2xl font-bold">{stats.overdue}</Text>
+								<Text variant="body2" className="text-muted-foreground">
+									Overdue
+								</Text>
 							</div>
+						</div>
 					</CardContent>
 				</Card>
 			</div>
@@ -414,36 +422,45 @@ export default function AllProjects() {
 													{priorityMap[project.priority] || project.priority}
 												</Badge>
 											</TableCell>
-										<TableCell>
-											<div className="flex items-center gap-2">
-												<Button 
-													variant="ghost" 
-													size="sm"
-													onClick={() => handleViewProject(project)}
-													title="View Project"
-												>
-													<Icon icon="solar:eye-bold-duotone" size={16} />
-												</Button>
-												<Button 
-													variant="ghost" 
-													size="sm"
-													onClick={() => handleEditProject(project)}
-													title="Edit Project"
-												>
-													<Icon icon="solar:pen-bold-duotone" size={16} />
-												</Button>
-												<Button 
-													variant="ghost" 
-													size="sm"
-													onClick={() => handleDeleteClick(project)}
-													title="Delete Project"
-													className="text-destructive hover:text-destructive"
-												>
-													<Icon icon="solar:trash-bin-trash-bold-duotone" size={16} />
-												</Button>
-											</div>
-										</TableCell>
-									</TableRow>
+											<TableCell>
+												<div className="flex items-center gap-2">
+													<Button
+														variant="default"
+														size="sm"
+														onClick={() => handleManageProject(project)}
+														title="Manage implementation"
+													>
+														<Icon icon="solar:settings-bold-duotone" size={16} className="mr-1" />
+														Manage
+													</Button>
+													<Button
+														variant="ghost"
+														size="sm"
+														onClick={() => handleViewProject(project)}
+														title="View Project"
+													>
+														<Icon icon="solar:eye-bold-duotone" size={16} />
+													</Button>
+													<Button
+														variant="ghost"
+														size="sm"
+														onClick={() => handleEditProject(project)}
+														title="Edit Project"
+													>
+														<Icon icon="solar:pen-bold-duotone" size={16} />
+													</Button>
+													<Button
+														variant="ghost"
+														size="sm"
+														onClick={() => handleDeleteClick(project)}
+														title="Delete Project"
+														className="text-destructive hover:text-destructive"
+													>
+														<Icon icon="solar:trash-bin-trash-bold-duotone" size={16} />
+													</Button>
+												</div>
+											</TableCell>
+										</TableRow>
 									))
 								)}
 							</TableBody>

@@ -1,4 +1,5 @@
 import { UploadAvatar } from "@/components/upload";
+import PhoneInput from "@/components/phone-input";
 import { useStaffInfo, useStaffActions } from "@/store/staffStore";
 import staffService from "@/api/services/staffService";
 import { Button } from "@/ui/button";
@@ -75,22 +76,30 @@ export default function GeneralTab() {
 					<CardContent>
 						<Form {...form}>
 							<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-								<FormField control={form.control} name="firstName" render={({ field }) => (
-									<FormItem>
-										<FormLabel>First Name</FormLabel>
-										<FormControl>
-											<Input {...field} />
-										</FormControl>
-									</FormItem>
-								)} />
-								<FormField control={form.control} name="lastName" render={({ field }) => (
-									<FormItem>
-										<FormLabel>Last Name</FormLabel>
-										<FormControl>
-											<Input {...field} />
-										</FormControl>
-									</FormItem>
-								)} />
+								<FormField
+									control={form.control}
+									name="firstName"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>First Name</FormLabel>
+											<FormControl>
+												<Input {...field} />
+											</FormControl>
+										</FormItem>
+									)}
+								/>
+								<FormField
+									control={form.control}
+									name="lastName"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Last Name</FormLabel>
+											<FormControl>
+												<Input {...field} />
+											</FormControl>
+										</FormItem>
+									)}
+								/>
 								<FormField
 									control={form.control}
 									name="email"
@@ -110,29 +119,37 @@ export default function GeneralTab() {
 										<FormItem>
 											<FormLabel>Phone</FormLabel>
 											<FormControl>
+												<PhoneInput value={field.value || ""} onChange={field.onChange} placeholder="788 123 456" />
+											</FormControl>
+										</FormItem>
+									)}
+								/>
+								<FormField
+									control={form.control}
+									name="position"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Position</FormLabel>
+											<FormControl>
 												<Input {...field} />
 											</FormControl>
 										</FormItem>
 									)}
 								/>
-								<FormField control={form.control} name="position" render={({ field }) => (
-									<FormItem>
-										<FormLabel>Position</FormLabel>
-										<FormControl>
-											<Input {...field} />
-										</FormControl>
-									</FormItem>
-								)} />
 							</div>
 							<div className="mt-4">
-								<FormField control={form.control} name="notes" render={({ field }) => (
-									<FormItem>
-										<FormLabel>Notes</FormLabel>
-										<FormControl>
-											<Textarea {...field} />
-										</FormControl>
-									</FormItem>
-								)} />
+								<FormField
+									control={form.control}
+									name="notes"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Notes</FormLabel>
+											<FormControl>
+												<Textarea {...field} />
+											</FormControl>
+										</FormItem>
+									)}
+								/>
 							</div>
 						</Form>
 					</CardContent>

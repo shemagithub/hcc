@@ -26,7 +26,7 @@ export default function CreateBillingPage() {
 	const [formData, setFormData] = useState<CreateClientBillingRequest>({
 		clientId: 0,
 		projectId: null,
-		billingDate: new Date().toISOString().split('T')[0],
+		billingDate: new Date().toISOString().split("T")[0],
 		dueDate: "",
 		amount: 0,
 		currency: "USD",
@@ -50,7 +50,7 @@ export default function CreateBillingPage() {
 			const billingDate = new Date(formData.billingDate);
 			const dueDate = new Date(billingDate);
 			dueDate.setDate(dueDate.getDate() + 30);
-			setFormData((prev) => ({ ...prev, dueDate: dueDate.toISOString().split('T')[0] }));
+			setFormData((prev) => ({ ...prev, dueDate: dueDate.toISOString().split("T")[0] }));
 		}
 	}, [formData.billingDate]);
 
@@ -120,8 +120,8 @@ export default function CreateBillingPage() {
 		}
 	};
 
-	const selectedClient = clients.find(c => (c.id || c.dbId) === formData.clientId);
-	const selectedProject = projects.find(p => p.id === formData.projectId);
+	const selectedClient = clients.find((c) => (c.id || c.dbId) === formData.clientId);
+	const selectedProject = projects.find((p) => p.id === formData.projectId);
 
 	return (
 		<div className="space-y-6">
@@ -129,9 +129,7 @@ export default function CreateBillingPage() {
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Create Client Billing</h1>
-					<Text className="text-gray-600 mt-1">
-						Create a new client billing record
-					</Text>
+					<Text className="text-gray-600 mt-1">Create a new client billing record</Text>
 				</div>
 				<Button variant="outline" onClick={() => navigate("/finance/stakeholders/clients")}>
 					<Icon icon="solar:arrow-left-bold-duotone" size={18} className="mr-2" />
@@ -154,18 +152,26 @@ export default function CreateBillingPage() {
 								<Label htmlFor="clientId">Client *</Label>
 								<Select
 									value={formData.clientId ? formData.clientId.toString() : "all"}
-									onValueChange={(value) => setFormData({ ...formData, clientId: value === "all" ? 0 : parseInt(value) })}
+									onValueChange={(value) =>
+										setFormData({ ...formData, clientId: value === "all" ? 0 : parseInt(value) })
+									}
 									disabled={isLoadingClients}
 								>
 									<SelectTrigger>
 										<SelectValue placeholder="Select client" />
 									</SelectTrigger>
 									<SelectContent>
-										{Array.isArray(clients) && clients.map((client) => (
-											<SelectItem key={client.id || client.dbId} value={(client.id || client.dbId)?.toString() || ""}>
-												{client.name} - {client.company}
-											</SelectItem>
-										))}
+										{Array.isArray(clients) &&
+											clients
+												.filter((client) => client.id || client.dbId)
+												.map((client) => {
+													const clientId = String(client.id || client.dbId);
+													return (
+														<SelectItem key={clientId} value={clientId}>
+															{client.name} - {client.company}
+														</SelectItem>
+													);
+												})}
 									</SelectContent>
 								</Select>
 							</div>
@@ -174,7 +180,9 @@ export default function CreateBillingPage() {
 								<Label htmlFor="projectId">Project (Optional)</Label>
 								<Select
 									value={formData.projectId ? formData.projectId.toString() : "all"}
-									onValueChange={(value) => setFormData({ ...formData, projectId: value === "all" ? null : parseInt(value) })}
+									onValueChange={(value) =>
+										setFormData({ ...formData, projectId: value === "all" ? null : parseInt(value) })
+									}
 									disabled={isLoadingProjects}
 								>
 									<SelectTrigger>
@@ -182,11 +190,14 @@ export default function CreateBillingPage() {
 									</SelectTrigger>
 									<SelectContent>
 										<SelectItem value="all">No Project</SelectItem>
-										{Array.isArray(projects) && projects.map((project) => (
-											<SelectItem key={project.id} value={project.id?.toString() || ""}>
-												{project.name} {project.code ? `(${project.code})` : ""}
-											</SelectItem>
-										))}
+										{Array.isArray(projects) &&
+											projects
+												.filter((project) => project.id != null && project.id !== "")
+												.map((project) => (
+													<SelectItem key={project.id} value={String(project.id)}>
+														{project.name} {project.code ? `(${project.code})` : ""}
+													</SelectItem>
+												))}
 									</SelectContent>
 								</Select>
 							</div>
@@ -292,7 +303,9 @@ export default function CreateBillingPage() {
 											<Label htmlFor="paymentMethod">Payment Method</Label>
 											<Select
 												value={formData.paymentMethod || "all"}
-												onValueChange={(value) => setFormData({ ...formData, paymentMethod: value === "all" ? null : value as any })}
+												onValueChange={(value) =>
+													setFormData({ ...formData, paymentMethod: value === "all" ? null : (value as any) })
+												}
 											>
 												<SelectTrigger>
 													<SelectValue placeholder="Select payment method" />
@@ -354,7 +367,9 @@ export default function CreateBillingPage() {
 						</CardHeader>
 						<CardContent className="space-y-4">
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Client</Text>
+								<Text variant="body2" className="text-gray-600">
+									Client
+								</Text>
 								<Text className="font-semibold">
 									{selectedClient ? `${selectedClient.name} - ${selectedClient.company}` : "Not selected"}
 								</Text>
@@ -362,34 +377,44 @@ export default function CreateBillingPage() {
 
 							{selectedProject && (
 								<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-									<Text variant="body2" className="text-gray-600">Project</Text>
+									<Text variant="body2" className="text-gray-600">
+										Project
+									</Text>
 									<Text className="font-semibold">{selectedProject.name}</Text>
 								</div>
 							)}
 
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Billing Date</Text>
+								<Text variant="body2" className="text-gray-600">
+									Billing Date
+								</Text>
 								<Text className="font-semibold">
 									{formData.billingDate ? new Date(formData.billingDate).toLocaleDateString() : "Not specified"}
 								</Text>
 							</div>
 
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Due Date</Text>
+								<Text variant="body2" className="text-gray-600">
+									Due Date
+								</Text>
 								<Text className="font-semibold">
 									{formData.dueDate ? new Date(formData.dueDate).toLocaleDateString() : "Not specified"}
 								</Text>
 							</div>
 
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Amount</Text>
+								<Text variant="body2" className="text-gray-600">
+									Amount
+								</Text>
 								<Text className="font-semibold text-green-600 text-xl">
 									{formData.amount > 0 ? formatCurrency(formData.amount) : "Not specified"}
 								</Text>
 							</div>
 
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Status</Text>
+								<Text variant="body2" className="text-gray-600">
+									Status
+								</Text>
 								<Text className="font-semibold capitalize">{formData.status}</Text>
 							</div>
 

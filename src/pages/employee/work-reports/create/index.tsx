@@ -14,15 +14,22 @@ import { toast } from "sonner";
 import workReportService from "@/api/services/workReportService";
 import taskService, { type Task } from "@/api/services/taskService";
 import projectService, { type Project } from "@/api/services/projectService";
+import projectTeamService from "@/api/services/projectTeamService";
 import { useStaffInfo } from "@/store/staffStore";
+import { usePortalBasePath } from "@/hooks/use-portal-base-path";
+import { useSearchParams } from "react-router";
 
 export default function CreateWorkReportPage() {
 	const navigate = useNavigate();
+	const portalBase = usePortalBasePath();
+	const [searchParams] = useSearchParams();
 	const staff = useStaffInfo();
 	const [formData, setFormData] = useState({
-		projectId: undefined as number | undefined,
+		projectId: searchParams.get("projectId")
+			? parseInt(searchParams.get("projectId") || "0", 10) || undefined
+			: undefined,
 		reportType: "daily" as "daily" | "weekly" | "milestone" | "monthly",
-		reportDate: new Date().toISOString().split('T')[0],
+		reportDate: new Date().toISOString().split("T")[0],
 		periodStart: "",
 		periodEnd: "",
 		progressSummary: "",
@@ -51,6 +58,14 @@ export default function CreateWorkReportPage() {
 
 	const loadProjects = async () => {
 		try {
+			if (portalBase === "/project-team") {
+				const response = await projectTeamService.getWorkspace();
+				if (response.success && response.data?.projects) {
+					setProjects(response.data.projects);
+					return;
+				}
+			}
+
 			const response = await projectService.getProjects({ limit: 100 });
 			if (response.success && response.data) {
 				setProjects(Array.isArray(response.data) ? response.data : []);
@@ -100,7 +115,7 @@ export default function CreateWorkReportPage() {
 		e.preventDefault();
 		try {
 			setIsLoading(true);
-			
+
 			// Validate required fields
 			if (!formData.progressSummary || !formData.progressSummary.trim()) {
 				toast.error("Progress summary is required");
@@ -162,16 +177,16 @@ export default function CreateWorkReportPage() {
 			console.log("Submitting work report with data:", reportData);
 
 			const response = await workReportService.createWorkReport(reportData);
-			
+
 			console.log("Work report response:", response);
-			
+
 			if (response && response.success) {
 				toast.success(response.message || "Work report submitted successfully!");
 				// Reset form
 				setFormData({
 					projectId: undefined,
 					reportType: "daily",
-					reportDate: new Date().toISOString().split('T')[0],
+					reportDate: new Date().toISOString().split("T")[0],
 					periodStart: "",
 					periodEnd: "",
 					progressSummary: "",
@@ -182,7 +197,7 @@ export default function CreateWorkReportPage() {
 				});
 				setSelectedCompletedTasks([]);
 				setSelectedInProgressTasks([]);
-				navigate("/employee/work-reports");
+				navigate(`${portalBase}/work-reports`);
 			} else {
 				toast.error(response?.message || "Failed to submit report");
 			}
@@ -191,9 +206,10 @@ export default function CreateWorkReportPage() {
 			console.error("Error details:", {
 				message: error.message,
 				response: error.response,
-				data: error.response?.data
+				data: error.response?.data,
 			});
-			const errorMessage = error.response?.data?.message || error.message || "Failed to submit report. Please try again.";
+			const errorMessage =
+				error.response?.data?.message || error.message || "Failed to submit report. Please try again.";
 			toast.error(errorMessage);
 		} finally {
 			setIsLoading(false);
@@ -202,18 +218,14 @@ export default function CreateWorkReportPage() {
 
 	const toggleTaskSelection = (taskId: string, isCompleted: boolean) => {
 		if (!taskId) return; // Don't allow empty task IDs
-		
+
 		if (isCompleted) {
-			setSelectedCompletedTasks(prev => 
-				prev.includes(taskId) 
-					? prev.filter(id => id !== taskId)
-					: [...prev, taskId]
+			setSelectedCompletedTasks((prev) =>
+				prev.includes(taskId) ? prev.filter((id) => id !== taskId) : [...prev, taskId],
 			);
 		} else {
-			setSelectedInProgressTasks(prev => 
-				prev.includes(taskId) 
-					? prev.filter(id => id !== taskId)
-					: [...prev, taskId]
+			setSelectedInProgressTasks((prev) =>
+				prev.includes(taskId) ? prev.filter((id) => id !== taskId) : [...prev, taskId],
 			);
 		}
 	};
@@ -223,11 +235,9 @@ export default function CreateWorkReportPage() {
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Create Work Report</h1>
-					<Text className="text-gray-600 mt-1">
-						Submit a daily, weekly, or milestone work report
-					</Text>
+					<Text className="text-gray-600 mt-1">Submit a daily, weekly, or milestone work report</Text>
 				</div>
-				<Button variant="outline" onClick={() => navigate("/employee/work-reports")}>
+				<Button variant="outline" onClick={() => navigate(`${portalBase}/work-reports`)}>
 					<Icon icon="solar:arrow-left-bold-duotone" size={16} className="mr-2" />
 					Back to Reports
 				</Button>
@@ -242,8 +252,8 @@ export default function CreateWorkReportPage() {
 						<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 							<div className="space-y-2">
 								<Label>Report Type *</Label>
-								<Select 
-									value={formData.reportType} 
+								<Select
+									value={formData.reportType}
 									onValueChange={(value: any) => setFormData({ ...formData, reportType: value })}
 								>
 									<SelectTrigger>
@@ -259,24 +269,28 @@ export default function CreateWorkReportPage() {
 							</div>
 							<div className="space-y-2">
 								<Label>Project</Label>
-								<Select 
-									value={formData.projectId?.toString() || "none"} 
-									onValueChange={(value) => setFormData({ ...formData, projectId: value !== "none" ? parseInt(value) : undefined })}
+								<Select
+									value={formData.projectId?.toString() || "none"}
+									onValueChange={(value) =>
+										setFormData({ ...formData, projectId: value !== "none" ? parseInt(value) : undefined })
+									}
 								>
 									<SelectTrigger>
 										<SelectValue placeholder="Select project (optional)" />
 									</SelectTrigger>
 									<SelectContent>
 										<SelectItem value="none">No project</SelectItem>
-										{projects.filter(p => p.dbId || p.id).map((project) => {
-											const projectId = (project.dbId || project.id)?.toString();
-											if (!projectId) return null;
-											return (
-												<SelectItem key={project.id || project.dbId} value={projectId}>
-													{project.name}
-												</SelectItem>
-											);
-										})}
+										{projects
+											.filter((p) => p.dbId || p.id)
+											.map((project) => {
+												const projectId = (project.dbId || project.id)?.toString();
+												if (!projectId) return null;
+												return (
+													<SelectItem key={project.id || project.dbId} value={projectId}>
+														{project.name}
+													</SelectItem>
+												);
+											})}
 									</SelectContent>
 								</Select>
 							</div>
@@ -338,26 +352,30 @@ export default function CreateWorkReportPage() {
 									<div>
 										<Label className="text-sm font-medium mb-2 block">Completed Tasks</Label>
 										<div className="space-y-2 max-h-40 overflow-y-auto">
-											{tasks.filter(t => t.status === 'completed' && (t.id || t.dbId)).map((task) => {
-												const taskId = (task.dbId || task.id)?.toString();
-												if (!taskId) return null;
-												return (
-													<div key={task.id || task.dbId} className="flex items-center space-x-2 p-2 border rounded">
-														<Checkbox
-															checked={selectedCompletedTasks.includes(taskId)}
-															onCheckedChange={() => toggleTaskSelection(taskId, true)}
-														/>
-														<div className="flex-1">
-															<Text className="text-sm font-medium">{task.title}</Text>
-															{task.projectName && (
-																<Text className="text-xs text-muted-foreground">{task.projectName}</Text>
-															)}
+											{tasks
+												.filter((t) => t.status === "completed" && (t.id || t.dbId))
+												.map((task) => {
+													const taskId = (task.dbId || task.id)?.toString();
+													if (!taskId) return null;
+													return (
+														<div key={task.id || task.dbId} className="flex items-center space-x-2 p-2 border rounded">
+															<Checkbox
+																checked={selectedCompletedTasks.includes(taskId)}
+																onCheckedChange={() => toggleTaskSelection(taskId, true)}
+															/>
+															<div className="flex-1">
+																<Text className="text-sm font-medium">{task.title}</Text>
+																{task.projectName && (
+																	<Text className="text-xs text-muted-foreground">{task.projectName}</Text>
+																)}
+															</div>
+															<Badge variant="success" className="text-xs">
+																Completed
+															</Badge>
 														</div>
-														<Badge variant="success" className="text-xs">Completed</Badge>
-													</div>
-												);
-											})}
-											{tasks.filter(t => t.status === 'completed').length === 0 && (
+													);
+												})}
+											{tasks.filter((t) => t.status === "completed").length === 0 && (
 												<Text className="text-sm text-muted-foreground">No completed tasks</Text>
 											)}
 										</div>
@@ -367,26 +385,30 @@ export default function CreateWorkReportPage() {
 									<div>
 										<Label className="text-sm font-medium mb-2 block">In Progress Tasks</Label>
 										<div className="space-y-2 max-h-40 overflow-y-auto">
-											{tasks.filter(t => t.status === 'in_progress' && (t.id || t.dbId)).map((task) => {
-												const taskId = (task.dbId || task.id)?.toString();
-												if (!taskId) return null;
-												return (
-													<div key={task.id || task.dbId} className="flex items-center space-x-2 p-2 border rounded">
-														<Checkbox
-															checked={selectedInProgressTasks.includes(taskId)}
-															onCheckedChange={() => toggleTaskSelection(taskId, false)}
-														/>
-														<div className="flex-1">
-															<Text className="text-sm font-medium">{task.title}</Text>
-															{task.projectName && (
-																<Text className="text-xs text-muted-foreground">{task.projectName}</Text>
-															)}
+											{tasks
+												.filter((t) => t.status === "in_progress" && (t.id || t.dbId))
+												.map((task) => {
+													const taskId = (task.dbId || task.id)?.toString();
+													if (!taskId) return null;
+													return (
+														<div key={task.id || task.dbId} className="flex items-center space-x-2 p-2 border rounded">
+															<Checkbox
+																checked={selectedInProgressTasks.includes(taskId)}
+																onCheckedChange={() => toggleTaskSelection(taskId, false)}
+															/>
+															<div className="flex-1">
+																<Text className="text-sm font-medium">{task.title}</Text>
+																{task.projectName && (
+																	<Text className="text-xs text-muted-foreground">{task.projectName}</Text>
+																)}
+															</div>
+															<Badge variant="default" className="text-xs">
+																In Progress
+															</Badge>
 														</div>
-														<Badge variant="default" className="text-xs">In Progress</Badge>
-													</div>
-												);
-											})}
-											{tasks.filter(t => t.status === 'in_progress').length === 0 && (
+													);
+												})}
+											{tasks.filter((t) => t.status === "in_progress").length === 0 && (
 												<Text className="text-sm text-muted-foreground">No in-progress tasks</Text>
 											)}
 										</div>
@@ -444,7 +466,12 @@ export default function CreateWorkReportPage() {
 						</div>
 
 						<div className="flex justify-end space-x-2">
-							<Button type="button" variant="outline" onClick={() => navigate("/employee/work-reports")} disabled={isLoading}>
+							<Button
+								type="button"
+								variant="outline"
+								onClick={() => navigate("/employee/work-reports")}
+								disabled={isLoading}
+							>
 								Cancel
 							</Button>
 							<Button type="submit" disabled={isLoading}>

@@ -1,5 +1,6 @@
 import { Outlet, Navigate } from "react-router";
 import { useStaffInfo } from "@/store/staffStore";
+import { usePortalNavData } from "@/hooks/use-portal-nav-data";
 import { teamSkillsNavData } from "../dashboard/nav/nav-data/nav-data-team-skills";
 import { ThemeLayout } from "#/enum";
 import Logo from "@/components/logo";
@@ -22,9 +23,9 @@ export default function TeamSkillsLayout() {
 				setIsLoading(false);
 				return;
 			}
-			
+
 			// Fallback: check localStorage
-			const storedStaffInfo = localStorage.getItem('staffInfo');
+			const storedStaffInfo = localStorage.getItem("staffInfo");
 			if (storedStaffInfo) {
 				try {
 					const parsed = JSON.parse(storedStaffInfo);
@@ -33,10 +34,10 @@ export default function TeamSkillsLayout() {
 						return;
 					}
 				} catch (e) {
-					console.error('Error parsing staff info:', e);
+					console.error("Error parsing staff info:", e);
 				}
 			}
-			
+
 			// If still no staff info after a short delay, allow render
 			setTimeout(() => setIsLoading(false), 1000);
 		};
@@ -54,55 +55,64 @@ export default function TeamSkillsLayout() {
 	}
 
 	// Get role from staff or localStorage
-	const userRole = staff?.role || (() => {
-		try {
-			const stored = localStorage.getItem('staffInfo');
-			if (stored) {
-				const parsed = JSON.parse(stored);
-				return parsed?.role || '';
+	const userRole =
+		staff?.role ||
+		(() => {
+			try {
+				const stored = localStorage.getItem("staffInfo");
+				if (stored) {
+					const parsed = JSON.parse(stored);
+					return parsed?.role || "";
+				}
+			} catch (e) {
+				console.error("Error reading staff info:", e);
 			}
-		} catch (e) {
-			console.error('Error reading staff info:', e);
-		}
-		return '';
-	})();
+			return "";
+		})();
 
-	const roleLower = (userRole || '').toLowerCase();
-	const controlPanel = (staff?.controlPanel || (staff as any)?.control_panel || '').toLowerCase().trim();
-	
+	const roleLower = (userRole || "").toLowerCase();
+	const controlPanel = (staff?.controlPanel || (staff as any)?.control_panel || "").toLowerCase().trim();
+
 	// Check if user is assigned to team-skills control panel (highest priority)
-	const isTeamSkillsControlPanel = 
-		controlPanel === 'team-skills' || 
-		controlPanel === 'team_skills' || 
-		controlPanel === 'team skills' ||
-		controlPanel.includes('team-skills') ||
-		controlPanel.includes('team_skills');
-	
+	const isTeamSkillsControlPanel =
+		controlPanel === "team-skills" ||
+		controlPanel === "team_skills" ||
+		controlPanel === "team skills" ||
+		controlPanel.includes("team-skills") ||
+		controlPanel.includes("team_skills");
+
 	// Allow access for:
 	// 1. Users assigned to team-skills control panel (regardless of role)
 	// 2. Admin users (for staff management)
 	// 3. Skilled staff roles (Designer, Engineer, Technician, etc.)
 	const allowedRoles = [
-		'admin', // Admin role for full staff management access
-		'designer',
-		'engineer',
-		'technician',
-		'developer',
-		'architect',
-		'consultant',
-		'specialist',
-		'analyst',
-		'team skills',
-		'skilled staff',
-		'team member',
-		'team lead',
-		'manager'
+		"admin", // Admin role for full staff management access
+		"designer",
+		"engineer",
+		"technician",
+		"developer",
+		"architect",
+		"consultant",
+		"specialist",
+		"analyst",
+		"team skills",
+		"skilled staff",
+		"team member",
+		"team lead",
+		"manager",
 	];
-	
-	const hasAccess = isTeamSkillsControlPanel || allowedRoles.some(role => roleLower.includes(role));
-	
+
+	const hasAccess = isTeamSkillsControlPanel || allowedRoles.some((role) => roleLower.includes(role));
+
 	if (!hasAccess) {
-		console.log('User role does not match Team Skills access. Current role:', userRole, 'Control Panel:', controlPanel, 'Staff object:', staff);
+		console.log(
+			"User role does not match Team Skills access. Current role:",
+			userRole,
+			"Control Panel:",
+			controlPanel,
+			"Staff object:",
+			staff,
+		);
 		// Redirect to regular dashboard if not authorized
 		return <Navigate to="/dashboard" replace />;
 	}
@@ -115,10 +125,11 @@ export default function TeamSkillsLayout() {
 }
 
 function MobileLayout() {
+	const filteredNavData = usePortalNavData(teamSkillsNavData);
 	return (
 		<>
 			{/* Sticky Header */}
-			<Header leftSlot={<NavMobileLayout data={teamSkillsNavData} />} />
+			<Header leftSlot={<NavMobileLayout data={filteredNavData} />} />
 			<Main />
 		</>
 	);
@@ -132,12 +143,13 @@ function PcLayout() {
 }
 
 function PcHorizontalLayout() {
+	const filteredNavData = usePortalNavData(teamSkillsNavData);
 	return (
 		<>
 			{/* Sticky Header */}
 			<Header leftSlot={<Logo />} />
 			{/* Sticky Nav */}
-			<NavHorizontalLayout data={teamSkillsNavData} />
+			<NavHorizontalLayout data={filteredNavData} />
 
 			<Main />
 		</>
@@ -145,6 +157,7 @@ function PcHorizontalLayout() {
 }
 
 function PcVerticalLayout() {
+	const filteredNavData = usePortalNavData(teamSkillsNavData);
 	const settings = useSettings();
 	const { themeLayout } = settings;
 	const isTablet = useMediaQuery(between("md", "lg"));
@@ -157,7 +170,7 @@ function PcVerticalLayout() {
 	return (
 		<>
 			{/* Fixed Header */}
-			<NavVerticalLayout data={teamSkillsNavData} />
+			<NavVerticalLayout data={filteredNavData} />
 
 			<div
 				className="relative w-full min-h-screen flex flex-col transition-[padding] duration-300 ease-in-out"
@@ -165,7 +178,7 @@ function PcVerticalLayout() {
 					paddingLeft: mainPaddingLeft,
 				}}
 			>
-				<Header leftSlot={<NavMobileLayout data={teamSkillsNavData} />} />
+				<Header leftSlot={<NavMobileLayout data={filteredNavData} />} />
 				<Main />
 			</div>
 		</>

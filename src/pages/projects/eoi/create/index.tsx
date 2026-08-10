@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { Icon } from "@/components/icon";
 import { Avatar, AvatarFallback, AvatarImage } from "@/ui/avatar";
 import { Badge } from "@/ui/badge";
@@ -12,18 +12,22 @@ import { Textarea } from "@/ui/textarea";
 import { Text, Title } from "@/ui/typography";
 import { toast } from "sonner";
 import eoiService, { type CreateEOIRequest } from "@/api/services/eoiService";
+import opportunityService from "@/api/services/opportunityService";
 import staffService, { type StaffUser } from "@/api/services/staffService";
 
 export default function CreateEOIPage() {
 	const navigate = useNavigate();
+	const [searchParams] = useSearchParams();
+	const opportunityId = searchParams.get("opportunityId");
+	const [linkedOpportunityName, setLinkedOpportunityName] = useState<string | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [isLoadingStaff, setIsLoadingStaff] = useState(false);
 	const [staffMembers, setStaffMembers] = useState<StaffUser[]>([]);
-	
+
 	const [formData, setFormData] = useState<CreateEOIRequest>({
 		title: "",
 		organization: "",
-		submissionDate: new Date().toISOString().split('T')[0],
+		submissionDate: new Date().toISOString().split("T")[0],
 		deadline: "",
 		status: "draft",
 		value: 0,
@@ -40,6 +44,42 @@ export default function CreateEOIPage() {
 		loadStaffMembers();
 	}, []);
 
+	useEffect(() => {
+		if (opportunityId) {
+			void loadLinkedOpportunity(opportunityId);
+		}
+	}, [opportunityId]);
+
+	const loadLinkedOpportunity = async (id: string) => {
+		try {
+			const response = await opportunityService.getOpportunityById(id);
+			const opportunity = response?.data;
+			if (!opportunity) return;
+
+			setLinkedOpportunityName(opportunity.name);
+			setFormData((prev) => ({
+				...prev,
+				title: opportunity.name,
+				organization: opportunity.client,
+				description: opportunity.description || prev.description,
+				value: opportunity.value || prev.value,
+				deadline: opportunity.feedbackDeadline || opportunity.expectedCloseDate || prev.deadline,
+			}));
+
+			if (opportunity.assignedTo) {
+				setSelectedStaff(
+					opportunity.assignedTo
+						.split(",")
+						.map((item) => item.trim())
+						.filter(Boolean),
+				);
+			}
+		} catch (error: any) {
+			console.error("Error loading linked opportunity:", error);
+			toast.error(error.message || "Failed to load linked opportunity");
+		}
+	};
+
 	const loadStaffMembers = async () => {
 		try {
 			setIsLoadingStaff(true);
@@ -49,10 +89,10 @@ export default function CreateEOIPage() {
 			});
 
 			let backendResponse = response;
-			if (response && typeof response === 'object' && 'data' in response && 'status' in response) {
+			if (response && typeof response === "object" && "data" in response && "status" in response) {
 				backendResponse = response.data;
 			}
-			
+
 			if (backendResponse?.success && Array.isArray(backendResponse.data)) {
 				setStaffMembers(backendResponse.data);
 			} else if (Array.isArray(backendResponse?.data)) {
@@ -71,7 +111,13 @@ export default function CreateEOIPage() {
 		e.preventDefault();
 
 		// Validation
-		if (!formData.title || !formData.organization || !formData.submissionDate || !formData.deadline || !formData.description) {
+		if (
+			!formData.title ||
+			!formData.organization ||
+			!formData.submissionDate ||
+			!formData.deadline ||
+			!formData.description
+		) {
 			toast.error("Please fill in all required fields");
 			return;
 		}
@@ -119,9 +165,7 @@ export default function CreateEOIPage() {
 
 	const handleStaffToggle = (staffName: string) => {
 		setSelectedStaff((prev) =>
-			prev.includes(staffName)
-				? prev.filter((name) => name !== staffName)
-				: [...prev, staffName]
+			prev.includes(staffName) ? prev.filter((name) => name !== staffName) : [...prev, staffName],
 		);
 	};
 
@@ -133,15 +177,25 @@ export default function CreateEOIPage() {
 					<Title as="h1" className="text-3xl font-bold">
 						Create New EOI
 					</Title>
-					<Text className="text-muted-foreground">
-						Submit a new Expression of Interest for potential projects
-					</Text>
+					<Text className="text-muted-foreground">Submit a new Expression of Interest for potential projects</Text>
 				</div>
 				<Button variant="outline" onClick={() => navigate("/projects/eoi")}>
 					<Icon icon="solar:arrow-left-bold-duotone" className="mr-2 h-4 w-4" />
 					Back to EOIs
 				</Button>
 			</div>
+
+			{linkedOpportunityName ? (
+				<Card className="border-primary/20 bg-primary/5">
+					<CardContent className="flex items-center gap-3 py-4">
+						<Icon icon="solar:target-bold-duotone" className="h-5 w-5 text-primary" />
+						<div>
+							<p className="text-sm font-medium">Managing Expression of Interest for</p>
+							<p className="text-sm text-muted-foreground">{linkedOpportunityName}</p>
+						</div>
+					</CardContent>
+				</Card>
+			) : null}
 
 			{/* Form */}
 			<Card>
@@ -156,7 +210,9 @@ export default function CreateEOIPage() {
 							<h3 className="text-lg font-medium">Basic Information</h3>
 							<div className="grid grid-cols-2 gap-4">
 								<div className="space-y-2">
-									<Label htmlFor="title">Title <span className="text-destructive">*</span></Label>
+									<Label htmlFor="title">
+										Title <span className="text-destructive">*</span>
+									</Label>
 									<Input
 										id="title"
 										value={formData.title}
@@ -166,7 +222,9 @@ export default function CreateEOIPage() {
 									/>
 								</div>
 								<div className="space-y-2">
-									<Label htmlFor="organization">Organization <span className="text-destructive">*</span></Label>
+									<Label htmlFor="organization">
+										Organization <span className="text-destructive">*</span>
+									</Label>
 									<Input
 										id="organization"
 										value={formData.organization}
@@ -183,7 +241,9 @@ export default function CreateEOIPage() {
 							<h3 className="text-lg font-medium">Dates</h3>
 							<div className="grid grid-cols-2 gap-4">
 								<div className="space-y-2">
-									<Label htmlFor="submissionDate">Submission Date <span className="text-destructive">*</span></Label>
+									<Label htmlFor="submissionDate">
+										Submission Date <span className="text-destructive">*</span>
+									</Label>
 									<Input
 										id="submissionDate"
 										type="date"
@@ -193,7 +253,9 @@ export default function CreateEOIPage() {
 									/>
 								</div>
 								<div className="space-y-2">
-									<Label htmlFor="deadline">Deadline <span className="text-destructive">*</span></Label>
+									<Label htmlFor="deadline">
+										Deadline <span className="text-destructive">*</span>
+									</Label>
 									<Input
 										id="deadline"
 										type="date"
@@ -251,9 +313,7 @@ export default function CreateEOIPage() {
 														<div
 															key={staff.id}
 															className={`p-3 border rounded-lg cursor-pointer transition-all ${
-																isSelected
-																	? "border-primary bg-primary/10"
-																	: "border-gray-200 hover:border-gray-300"
+																isSelected ? "border-primary bg-primary/10" : "border-gray-200 hover:border-gray-300"
 															}`}
 															onClick={() => handleStaffToggle(staffName)}
 														>
@@ -264,13 +324,18 @@ export default function CreateEOIPage() {
 																	}`}
 																>
 																	{isSelected && (
-																		<Icon icon="solar:check-bold-duotone" size={12} className="text-primary-foreground" />
+																		<Icon
+																			icon="solar:check-bold-duotone"
+																			size={12}
+																			className="text-primary-foreground"
+																		/>
 																	)}
 																</div>
 																<Avatar className="h-10 w-10">
 																	<AvatarImage src={staff.profileImage || staff.avatar} />
 																	<AvatarFallback>
-																		{(staff.firstName?.[0] || '')}{(staff.lastName?.[0] || '')}
+																		{staff.firstName?.[0] || ""}
+																		{staff.lastName?.[0] || ""}
 																	</AvatarFallback>
 																</Avatar>
 																<div className="flex-1">
@@ -289,7 +354,7 @@ export default function CreateEOIPage() {
 												})}
 										</div>
 										<Text variant="body2" className="text-muted-foreground">
-											{selectedStaff.length} staff member{selectedStaff.length !== 1 ? 's' : ''} selected
+											{selectedStaff.length} staff member{selectedStaff.length !== 1 ? "s" : ""} selected
 										</Text>
 									</>
 								)}
@@ -319,7 +384,9 @@ export default function CreateEOIPage() {
 						<div className="space-y-4">
 							<h3 className="text-lg font-medium">Description</h3>
 							<div className="space-y-2">
-								<Label htmlFor="description">Description <span className="text-destructive">*</span></Label>
+								<Label htmlFor="description">
+									Description <span className="text-destructive">*</span>
+								</Label>
 								<Textarea
 									id="description"
 									value={formData.description}
@@ -341,7 +408,7 @@ export default function CreateEOIPage() {
 										onChange={(e) => setNewRequirement(e.target.value)}
 										placeholder="Add a requirement"
 										onKeyPress={(e) => {
-											if (e.key === 'Enter') {
+											if (e.key === "Enter") {
 												e.preventDefault();
 												handleAddRequirement();
 											}
@@ -357,12 +424,7 @@ export default function CreateEOIPage() {
 										{formData.requirements.map((req, index) => (
 											<div key={index} className="flex items-center justify-between p-2 bg-muted rounded-md">
 												<Text className="text-sm">{req}</Text>
-												<Button
-													type="button"
-													variant="ghost"
-													size="sm"
-													onClick={() => handleRemoveRequirement(index)}
-												>
+												<Button type="button" variant="ghost" size="sm" onClick={() => handleRemoveRequirement(index)}>
 													<Icon icon="solar:trash-bin-trash-bold-duotone" className="h-4 w-4 text-destructive" />
 												</Button>
 											</div>
@@ -387,4 +449,3 @@ export default function CreateEOIPage() {
 		</div>
 	);
 }
-

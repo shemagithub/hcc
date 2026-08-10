@@ -104,9 +104,7 @@ export default function VendorsPage() {
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Vendor Payments</h1>
-					<Text className="text-gray-600 mt-1">
-						Manage vendor payment records and approvals
-					</Text>
+					<Text className="text-gray-600 mt-1">Manage vendor payment records and approvals</Text>
 				</div>
 				<Button onClick={() => navigate("/finance/stakeholders/vendors/create")}>
 					<Icon icon="solar:card-add-bold-duotone" size={18} className="mr-2" />
@@ -161,7 +159,9 @@ export default function VendorsPage() {
 						<Icon icon="solar:clock-circle-bold-duotone" size={20} className="text-orange-600" />
 					</CardHeader>
 					<CardContent>
-						<div className="text-2xl font-bold text-orange-600">{formatCurrency(stats.totalPending + stats.totalOverdue)}</div>
+						<div className="text-2xl font-bold text-orange-600">
+							{formatCurrency(stats.totalPending + stats.totalOverdue)}
+						</div>
 						<Text variant="body2" className="text-orange-600">
 							Awaiting payment
 						</Text>
@@ -183,20 +183,29 @@ export default function VendorsPage() {
 							value={filters.vendorName}
 							onChange={(e) => setFilters({ ...filters, vendorName: e.target.value })}
 						/>
-						<Select value={filters.projectId || "all"} onValueChange={(value) => setFilters({ ...filters, projectId: value === "all" ? "" : value })}>
+						<Select
+							value={filters.projectId || "all"}
+							onValueChange={(value) => setFilters({ ...filters, projectId: value === "all" ? "" : value })}
+						>
 							<SelectTrigger>
 								<SelectValue placeholder="All Projects" />
 							</SelectTrigger>
 							<SelectContent>
 								<SelectItem value="all">All Projects</SelectItem>
-								{Array.isArray(projects) && projects.map((project) => (
-									<SelectItem key={project.id} value={project.id?.toString() || ""}>
-										{project.name}
-									</SelectItem>
-								))}
+								{Array.isArray(projects) &&
+									projects
+										.filter((project) => project.id != null && project.id !== "")
+										.map((project) => (
+											<SelectItem key={project.id} value={String(project.id)}>
+												{project.name}
+											</SelectItem>
+										))}
 							</SelectContent>
 						</Select>
-						<Select value={filters.status || "all"} onValueChange={(value) => setFilters({ ...filters, status: value === "all" ? "" : value })}>
+						<Select
+							value={filters.status || "all"}
+							onValueChange={(value) => setFilters({ ...filters, status: value === "all" ? "" : value })}
+						>
 							<SelectTrigger>
 								<SelectValue placeholder="All Statuses" />
 							</SelectTrigger>
@@ -254,9 +263,7 @@ export default function VendorsPage() {
 										<TableCell>{new Date(payment.dueDate).toLocaleDateString()}</TableCell>
 										<TableCell className="font-semibold">{formatCurrency(payment.amount)}</TableCell>
 										<TableCell>
-											<Badge variant={getStatusColor(payment.status) as any}>
-												{payment.status.replace("_", " ")}
-											</Badge>
+											<Badge variant={getStatusColor(payment.status) as any}>{payment.status.replace("_", " ")}</Badge>
 										</TableCell>
 										<TableCell>
 											<div className="flex gap-2">

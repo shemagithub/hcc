@@ -9,6 +9,7 @@ import { Label } from "@/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ui/table";
 import { Textarea } from "@/ui/textarea";
+import { useConfirm } from "@/components/confirm-dialog";
 
 interface Role {
 	id: string;
@@ -125,6 +126,7 @@ const statusColors = {
 } as const;
 
 export default function StaffRolesPage() {
+	const { confirm } = useConfirm();
 	const [searchTerm, setSearchTerm] = useState("");
 	const [statusFilter, setStatusFilter] = useState<string>("all");
 	const [selectedRole, setSelectedRole] = useState<Role | null>(null);
@@ -153,10 +155,11 @@ export default function StaffRolesPage() {
 		setIsEditDialogOpen(true);
 	};
 
-	const handleDeleteRole = (role: Role) => {
-		if (confirm(`Are you sure you want to delete the role "${role.name}"?`)) {
-			console.log("Deleting role:", role.id);
+	const handleDeleteRole = async (role: Role) => {
+		if (!(await confirm(`Are you sure you want to delete the role "${role.name}"?`))) {
+			return;
 		}
+		console.log("Deleting role:", role.id);
 	};
 
 	const handleStatusChange = (role: Role, newStatus: string) => {

@@ -10,6 +10,7 @@ import { Textarea } from "@/ui/textarea";
 import { Text } from "@/ui/typography";
 import { Checkbox } from "@/ui/checkbox";
 import { toast } from "sonner";
+import PhoneInput from "@/components/phone-input";
 import clientService, { type CreateClientRequest } from "@/api/services/clientService";
 
 export default function CreateClientPage() {
@@ -142,12 +143,11 @@ export default function CreateClientPage() {
 							</div>
 							<div>
 								<Label htmlFor="phone">Phone Number</Label>
-								<Input
+								<PhoneInput
 									id="phone"
-									type="tel"
 									value={formData.phone || ""}
-									onChange={handleInputChange}
-									placeholder="+250 788 123 456"
+									onChange={(phone) => setFormData((prev) => ({ ...prev, phone }))}
+									placeholder="788 123 456"
 								/>
 							</div>
 						</div>
@@ -177,10 +177,7 @@ export default function CreateClientPage() {
 						<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 							<div>
 								<Label htmlFor="status">Status</Label>
-								<Select
-									value={formData.status}
-									onValueChange={(value) => handleSelectChange("status", value)}
-								>
+								<Select value={formData.status} onValueChange={(value) => handleSelectChange("status", value)}>
 									<SelectTrigger id="status">
 										<SelectValue placeholder="Select status" />
 									</SelectTrigger>

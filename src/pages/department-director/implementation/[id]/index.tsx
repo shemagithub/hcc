@@ -39,7 +39,7 @@ export default function ImplementationProjectDetailPage() {
 	const { formatCurrency } = useCurrencyFormat();
 	const controlPanel = useControlPanelContext();
 	const { departmentId, departmentName } = useCurrentUserDepartment();
-	
+
 	const [project, setProject] = useState<Project | null>(null);
 	const [tasks, setTasks] = useState<Task[]>([]);
 	const [deliverables, setDeliverables] = useState<Deliverable[]>([]);
@@ -80,31 +80,31 @@ export default function ImplementationProjectDetailPage() {
 			loadRisks();
 		};
 
-		window.addEventListener('taskCreated', handleTaskCreated);
-		window.addEventListener('deliverableCreated', handleDeliverableCreated);
-		window.addEventListener('expenseCreated', handleExpenseCreated);
-		window.addEventListener('riskCreated', handleRiskCreated);
+		window.addEventListener("taskCreated", handleTaskCreated);
+		window.addEventListener("deliverableCreated", handleDeliverableCreated);
+		window.addEventListener("expenseCreated", handleExpenseCreated);
+		window.addEventListener("riskCreated", handleRiskCreated);
 
 		return () => {
-			window.removeEventListener('taskCreated', handleTaskCreated);
-			window.removeEventListener('deliverableCreated', handleDeliverableCreated);
-			window.removeEventListener('expenseCreated', handleExpenseCreated);
-			window.removeEventListener('riskCreated', handleRiskCreated);
+			window.removeEventListener("taskCreated", handleTaskCreated);
+			window.removeEventListener("deliverableCreated", handleDeliverableCreated);
+			window.removeEventListener("expenseCreated", handleExpenseCreated);
+			window.removeEventListener("riskCreated", handleRiskCreated);
 		};
 	}, [id, project]);
 
 	const loadProjectData = async () => {
 		try {
 			setIsLoading(true);
-			
+
 			// Load project
 			if (id) {
 				const projectResponse = await projectService.getProjectById(id);
 				if (projectResponse.success && projectResponse.data) {
 					setProject(projectResponse.data);
-					
+
 					const projectId = projectResponse.data.dbId || parseInt(projectResponse.data.id || "0");
-					
+
 					// Load related data
 					await Promise.all([
 						loadTasks(projectId),
@@ -125,7 +125,7 @@ export default function ImplementationProjectDetailPage() {
 
 	const loadTasks = async (projectId: any) => {
 		try {
-			const numProjectId = typeof projectId === 'string' ? parseInt(projectId) : projectId;
+			const numProjectId = typeof projectId === "string" ? parseInt(projectId) : projectId;
 			if (!numProjectId || isNaN(numProjectId)) return;
 			const response = await taskService.getTasks({ projectId: numProjectId, limit: 1000 });
 			if (response.success && response.data) {
@@ -138,7 +138,7 @@ export default function ImplementationProjectDetailPage() {
 
 	const loadDeliverables = async (projectId: any) => {
 		try {
-			const numProjectId = typeof projectId === 'string' ? parseInt(projectId) : projectId;
+			const numProjectId = typeof projectId === "string" ? parseInt(projectId) : projectId;
 			if (!numProjectId || isNaN(numProjectId)) return;
 			const response = await deliverableService.getDeliverables({ projectId: numProjectId, limit: 1000 });
 			if (response.success && response.data) {
@@ -151,7 +151,7 @@ export default function ImplementationProjectDetailPage() {
 
 	const loadExpenses = async (projectId: any) => {
 		try {
-			const numProjectId = typeof projectId === 'string' ? parseInt(projectId) : projectId;
+			const numProjectId = typeof projectId === "string" ? parseInt(projectId) : projectId;
 			if (!numProjectId || isNaN(numProjectId)) return;
 			const params: any = { limit: 1000, projectId: numProjectId };
 			const response = await expenseService.getExpenses(params);
@@ -229,20 +229,22 @@ export default function ImplementationProjectDetailPage() {
 	// Calculate metrics
 	const metrics = useMemo(() => {
 		if (!project) return null;
-		
+
 		const totalTasks = tasks.length;
-		const completedTasks = tasks.filter(t => t.status === "completed").length;
-		const inProgressTasks = tasks.filter(t => t.status === "in_progress").length;
-		const overdueTasks = tasks.filter(t => t.status === "overdue").length;
-		
+		const completedTasks = tasks.filter((t) => t.status === "completed").length;
+		const inProgressTasks = tasks.filter((t) => t.status === "in_progress").length;
+		const overdueTasks = tasks.filter((t) => t.status === "overdue").length;
+
 		const totalDeliverables = deliverables.length;
-		const approvedDeliverables = deliverables.filter(d => d.status === "approved").length;
-		const pendingDeliverables = deliverables.filter(d => d.status === "pending_review" || d.status === "under_review").length;
-		
+		const approvedDeliverables = deliverables.filter((d) => d.status === "approved").length;
+		const pendingDeliverables = deliverables.filter(
+			(d) => d.status === "pending_review" || d.status === "under_review",
+		).length;
+
 		const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
 		const budgetRemaining = (project.budget || 0) - totalExpenses;
 		const budgetUtilization = project.budget > 0 ? (totalExpenses / project.budget) * 100 : 0;
-		
+
 		return {
 			tasks: { total: totalTasks, completed: completedTasks, inProgress: inProgressTasks, overdue: overdueTasks },
 			deliverables: { total: totalDeliverables, approved: approvedDeliverables, pending: pendingDeliverables },
@@ -276,11 +278,7 @@ export default function ImplementationProjectDetailPage() {
 				<CardHeader>
 					<div className="flex items-center justify-between">
 						<div className="flex items-center gap-4">
-							<Button
-								variant="ghost"
-								size="sm"
-								onClick={() => navigate("/department-director/implementation")}
-							>
+							<Button variant="ghost" size="sm" onClick={() => navigate("/department-director/implementation")}>
 								<Icon icon="solar:arrow-left-bold-duotone" size={16} className="mr-2" />
 								Back to Projects
 							</Button>
@@ -293,10 +291,18 @@ export default function ImplementationProjectDetailPage() {
 						</div>
 						<div className="flex items-center gap-2">
 							<Badge variant={getStatusBadgeVariant(project.status)}>
-								{project.status?.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase()) || "N/A"}
+								{project.status?.replace("_", " ").replace(/\b\w/g, (l) => l.toUpperCase()) || "N/A"}
 							</Badge>
-							<Badge variant={project.priority === "critical" ? "destructive" : project.priority === "high" ? "secondary" : "default"}>
-								{project.priority?.replace(/\b\w/g, l => l.toUpperCase()) || "N/A"}
+							<Badge
+								variant={
+									project.priority === "critical"
+										? "destructive"
+										: project.priority === "high"
+											? "secondary"
+											: "default"
+								}
+							>
+								{project.priority?.replace(/\b\w/g, (l) => l.toUpperCase()) || "N/A"}
 							</Badge>
 						</div>
 					</div>
@@ -316,7 +322,7 @@ export default function ImplementationProjectDetailPage() {
 						<div className="grid grid-cols-6 gap-2">
 							{IMPLEMENTATION_PHASES.map((phase, index) => {
 								const isActive = phase.value === currentPhase;
-								const isCompleted = IMPLEMENTATION_PHASES.findIndex(p => p.value === currentPhase) > index;
+								const isCompleted = IMPLEMENTATION_PHASES.findIndex((p) => p.value === currentPhase) > index;
 								return (
 									<div
 										key={phase.value}
@@ -324,15 +330,19 @@ export default function ImplementationProjectDetailPage() {
 											isActive
 												? "border-primary bg-primary/10"
 												: isCompleted
-												? "border-green-500 bg-green-50"
-												: "border-gray-200 bg-gray-50"
+													? "border-emerald-500/70 bg-emerald-500/10"
+													: "border-border bg-muted/50"
 										}`}
 									>
 										<Icon
 											icon={phase.icon}
 											size={24}
 											className={`mx-auto mb-1 ${
-												isActive ? "text-primary" : isCompleted ? "text-green-600" : "text-gray-400"
+												isActive
+													? "text-primary"
+													: isCompleted
+														? "text-emerald-600 dark:text-emerald-400"
+														: "text-muted-foreground"
 											}`}
 										/>
 										<Text variant="body2" className={`text-xs ${isActive ? "font-bold" : ""}`}>
@@ -346,21 +356,29 @@ export default function ImplementationProjectDetailPage() {
 						{/* Quick Stats */}
 						<div className="grid grid-cols-4 gap-4 pt-4 border-t">
 							<div>
-								<Text variant="body2" className="text-muted-foreground">Budget</Text>
+								<Text variant="body2" className="text-muted-foreground">
+									Budget
+								</Text>
 								<Text className="font-bold">{formatCurrency(project.budget || 0)}</Text>
 							</div>
 							<div>
-								<Text variant="body2" className="text-muted-foreground">Spent</Text>
+								<Text variant="body2" className="text-muted-foreground">
+									Spent
+								</Text>
 								<Text className="font-bold text-red-600">{formatCurrency(project.spent || 0)}</Text>
 							</div>
 							<div>
-								<Text variant="body2" className="text-muted-foreground">Remaining</Text>
+								<Text variant="body2" className="text-muted-foreground">
+									Remaining
+								</Text>
 								<Text className="font-bold text-green-600">
 									{formatCurrency((project.budget || 0) - (project.spent || 0))}
 								</Text>
 							</div>
 							<div>
-								<Text variant="body2" className="text-muted-foreground">Timeline</Text>
+								<Text variant="body2" className="text-muted-foreground">
+									Timeline
+								</Text>
 								<Text className="font-bold">
 									{formatDate(project.startDate)} - {formatDate(project.endDate)}
 								</Text>
@@ -394,14 +412,23 @@ export default function ImplementationProjectDetailPage() {
 							<CardContent>
 								{metrics && (
 									<>
-										<div className="text-2xl font-bold">{metrics.tasks.completed} / {metrics.tasks.total}</div>
+										<div className="text-2xl font-bold">
+											{metrics.tasks.completed} / {metrics.tasks.total}
+										</div>
 										<Text variant="body2" className="text-muted-foreground">
-											{metrics.tasks.total > 0 ? Math.round((metrics.tasks.completed / metrics.tasks.total) * 100) : 0}% completed
+											{metrics.tasks.total > 0 ? Math.round((metrics.tasks.completed / metrics.tasks.total) * 100) : 0}%
+											completed
 										</Text>
 										<div className="mt-2 space-y-1">
-											<Text variant="body2" className="text-green-600">✓ {metrics.tasks.completed} Completed</Text>
-											<Text variant="body2" className="text-blue-600">⟳ {metrics.tasks.inProgress} In Progress</Text>
-											<Text variant="body2" className="text-red-600">⚠ {metrics.tasks.overdue} Overdue</Text>
+											<Text variant="body2" className="text-green-600">
+												✓ {metrics.tasks.completed} Completed
+											</Text>
+											<Text variant="body2" className="text-blue-600">
+												⟳ {metrics.tasks.inProgress} In Progress
+											</Text>
+											<Text variant="body2" className="text-red-600">
+												⚠ {metrics.tasks.overdue} Overdue
+											</Text>
 										</div>
 									</>
 								)}
@@ -415,13 +442,19 @@ export default function ImplementationProjectDetailPage() {
 							<CardContent>
 								{metrics && (
 									<>
-										<div className="text-2xl font-bold">{metrics.deliverables.approved} / {metrics.deliverables.total}</div>
+										<div className="text-2xl font-bold">
+											{metrics.deliverables.approved} / {metrics.deliverables.total}
+										</div>
 										<Text variant="body2" className="text-muted-foreground">
 											Approved deliverables
 										</Text>
 										<div className="mt-2 space-y-1">
-											<Text variant="body2" className="text-green-600">✓ {metrics.deliverables.approved} Approved</Text>
-											<Text variant="body2" className="text-yellow-600">⏳ {metrics.deliverables.pending} Pending</Text>
+											<Text variant="body2" className="text-green-600">
+												✓ {metrics.deliverables.approved} Approved
+											</Text>
+											<Text variant="body2" className="text-yellow-600">
+												⏳ {metrics.deliverables.pending} Pending
+											</Text>
 										</div>
 									</>
 								)}
@@ -459,23 +492,29 @@ export default function ImplementationProjectDetailPage() {
 							<div className="space-y-4">
 								{IMPLEMENTATION_PHASES.map((phase, index) => {
 									const isActive = phase.value === currentPhase;
-									const isCompleted = IMPLEMENTATION_PHASES.findIndex(p => p.value === currentPhase) > index;
+									const isCompleted = IMPLEMENTATION_PHASES.findIndex((p) => p.value === currentPhase) > index;
 									return (
 										<div
 											key={phase.value}
 											className={`p-4 rounded-lg border-2 ${
 												isActive
-													? "border-primary bg-primary/5"
+													? "border-primary bg-primary/10"
 													: isCompleted
-													? "border-green-500 bg-green-50"
-													: "border-gray-200"
+														? "border-emerald-500/70 bg-emerald-500/10"
+														: "border-gray-200"
 											}`}
 										>
 											<div className="flex items-center gap-3">
 												<Icon
 													icon={isCompleted ? "solar:check-circle-bold-duotone" : isActive ? phase.icon : phase.icon}
 													size={24}
-													className={isActive ? "text-primary" : isCompleted ? "text-green-600" : "text-gray-400"}
+													className={
+														isActive
+															? "text-primary"
+															: isCompleted
+																? "text-emerald-600 dark:text-emerald-400"
+																: "text-muted-foreground"
+													}
 												/>
 												<div className="flex-1">
 													<Text className="font-semibold">{phase.label}</Text>
@@ -542,13 +581,29 @@ export default function ImplementationProjectDetailPage() {
 												<TableCell className="font-medium">{task.title}</TableCell>
 												<TableCell>{task.assigneeName || "Unassigned"}</TableCell>
 												<TableCell>
-													<Badge variant={task.status === "completed" ? "default" : task.status === "overdue" ? "destructive" : "secondary"}>
-														{task.status?.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+													<Badge
+														variant={
+															task.status === "completed"
+																? "default"
+																: task.status === "overdue"
+																	? "destructive"
+																	: "secondary"
+														}
+													>
+														{task.status?.replace("_", " ").replace(/\b\w/g, (l) => l.toUpperCase())}
 													</Badge>
 												</TableCell>
 												<TableCell>
-													<Badge variant={task.priority === "urgent" ? "destructive" : task.priority === "high" ? "secondary" : "default"}>
-														{task.priority?.replace(/\b\w/g, l => l.toUpperCase())}
+													<Badge
+														variant={
+															task.priority === "urgent"
+																? "destructive"
+																: task.priority === "high"
+																	? "secondary"
+																	: "default"
+														}
+													>
+														{task.priority?.replace(/\b\w/g, (l) => l.toUpperCase())}
 													</Badge>
 												</TableCell>
 												<TableCell>{formatDate(task.dueDate)}</TableCell>
@@ -607,12 +662,16 @@ export default function ImplementationProjectDetailPage() {
 												<TableCell className="font-medium">{deliverable.title}</TableCell>
 												<TableCell>{deliverable.type}</TableCell>
 												<TableCell>
-													<Badge variant={
-														deliverable.status === "approved" ? "default" :
-														deliverable.status === "rejected" ? "destructive" :
-														"secondary"
-													}>
-														{deliverable.status?.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+													<Badge
+														variant={
+															deliverable.status === "approved"
+																? "default"
+																: deliverable.status === "rejected"
+																	? "destructive"
+																	: "secondary"
+														}
+													>
+														{deliverable.status?.replace("_", " ").replace(/\b\w/g, (l) => l.toUpperCase())}
 													</Badge>
 												</TableCell>
 												<TableCell>{deliverable.submittedByName || "N/A"}</TableCell>
@@ -651,17 +710,27 @@ export default function ImplementationProjectDetailPage() {
 							{metrics && (
 								<div className="space-y-4">
 									<div className="grid grid-cols-3 gap-4">
-										<div className="p-4 rounded-lg bg-blue-50">
-											<Text variant="body2" className="text-muted-foreground">Total Budget</Text>
+										<div className="p-4 rounded-lg bg-blue-500/100/10">
+											<Text variant="body2" className="text-muted-foreground">
+												Total Budget
+											</Text>
 											<Text className="text-2xl font-bold">{formatCurrency(metrics.financial.budget)}</Text>
 										</div>
-										<div className="p-4 rounded-lg bg-red-50">
-											<Text variant="body2" className="text-muted-foreground">Total Spent</Text>
-											<Text className="text-2xl font-bold text-red-600">{formatCurrency(metrics.financial.totalExpenses)}</Text>
+										<div className="p-4 rounded-lg bg-red-500/100/10">
+											<Text variant="body2" className="text-muted-foreground">
+												Total Spent
+											</Text>
+											<Text className="text-2xl font-bold text-red-600">
+												{formatCurrency(metrics.financial.totalExpenses)}
+											</Text>
 										</div>
-										<div className="p-4 rounded-lg bg-green-50">
-											<Text variant="body2" className="text-muted-foreground">Remaining</Text>
-											<Text className="text-2xl font-bold text-green-600">{formatCurrency(metrics.financial.budgetRemaining)}</Text>
+										<div className="p-4 rounded-lg bg-emerald-500/10">
+											<Text variant="body2" className="text-muted-foreground">
+												Remaining
+											</Text>
+											<Text className="text-2xl font-bold text-green-600">
+												{formatCurrency(metrics.financial.budgetRemaining)}
+											</Text>
 										</div>
 									</div>
 									<Progress value={metrics.financial.budgetUtilization} className="h-4" />
@@ -670,7 +739,7 @@ export default function ImplementationProjectDetailPage() {
 									</Text>
 								</div>
 							)}
-							
+
 							<div className="mt-6">
 								<CardTitle className="text-lg mb-4">Recent Expenses</CardTitle>
 								<Table>
@@ -698,8 +767,16 @@ export default function ImplementationProjectDetailPage() {
 													<TableCell>{formatCurrency(expense.amount || 0)}</TableCell>
 													<TableCell>{formatDate(expense.expenseDate)}</TableCell>
 													<TableCell>
-														<Badge variant={expense.status === "approved" ? "default" : expense.status === "rejected" ? "destructive" : "secondary"}>
-															{expense.status?.replace(/\b\w/g, l => l.toUpperCase())}
+														<Badge
+															variant={
+																expense.status === "approved"
+																	? "default"
+																	: expense.status === "rejected"
+																		? "destructive"
+																		: "secondary"
+															}
+														>
+															{expense.status?.replace(/\b\w/g, (l) => l.toUpperCase())}
 														</Badge>
 													</TableCell>
 												</TableRow>
@@ -739,8 +816,8 @@ export default function ImplementationProjectDetailPage() {
 										</TableRow>
 									) : (
 										teamMembers.map((member) => {
-											const assignedTasks = tasks.filter(t => 
-												t.assigneeId === member.id || t.assigneeId === member.dbId
+											const assignedTasks = tasks.filter(
+												(t) => t.assigneeId === member.id || t.assigneeId === member.dbId,
 											).length;
 											return (
 												<TableRow key={member.id || member.dbId}>
@@ -794,23 +871,39 @@ export default function ImplementationProjectDetailPage() {
 											key={risk.id}
 											className={`p-4 rounded-lg border-2 ${
 												risk.priority === "critical" || risk.priority === "high"
-													? "border-red-200 bg-red-50"
+													? "border-red-500/40 bg-red-500/100/10"
 													: risk.priority === "medium"
-													? "border-yellow-200 bg-yellow-50"
-													: "border-blue-200 bg-blue-50"
+														? "border-amber-500/40 bg-amber-500/100/10"
+														: "border-blue-500/40 bg-blue-500/100/10"
 											}`}
 										>
 											<div className="flex items-start justify-between">
 												<div className="flex-1">
 													<div className="flex items-center gap-2 mb-2">
 														<Icon
-															icon={risk.type === "risk" ? "solar:danger-triangle-bold-duotone" : "solar:info-circle-bold-duotone"}
+															icon={
+																risk.type === "risk"
+																	? "solar:danger-triangle-bold-duotone"
+																	: "solar:info-circle-bold-duotone"
+															}
 															size={20}
-															className={risk.priority === "critical" || risk.priority === "high" ? "text-red-600" : "text-yellow-600"}
+															className={
+																risk.priority === "critical" || risk.priority === "high"
+																	? "text-red-600"
+																	: "text-yellow-600"
+															}
 														/>
 														<Text className="font-semibold">{risk.title}</Text>
-														<Badge variant={risk.priority === "critical" ? "destructive" : risk.priority === "high" ? "secondary" : "default"}>
-															{risk.priority?.replace(/\b\w/g, l => l.toUpperCase())}
+														<Badge
+															variant={
+																risk.priority === "critical"
+																	? "destructive"
+																	: risk.priority === "high"
+																		? "secondary"
+																		: "default"
+															}
+														>
+															{risk.priority?.replace(/\b\w/g, (l) => l.toUpperCase())}
 														</Badge>
 														<Badge variant="outline">{risk.type === "risk" ? "Risk" : "Issue"}</Badge>
 													</div>
@@ -823,7 +916,7 @@ export default function ImplementationProjectDetailPage() {
 														</Text>
 													)}
 													<Text variant="body2" className="text-muted-foreground mt-2">
-														Status: {risk.status?.replace(/\b\w/g, l => l.toUpperCase())}
+														Status: {risk.status?.replace(/\b\w/g, (l) => l.toUpperCase())}
 													</Text>
 												</div>
 												<Button variant="outline" size="sm">
@@ -878,7 +971,8 @@ export default function ImplementationProjectDetailPage() {
 										<Badge variant="default">Compliant</Badge>
 									</div>
 									<Text variant="body2" className="text-muted-foreground">
-										Environmental and Social Impact Assessment requirements met. All documentation submitted and approved.
+										Environmental and Social Impact Assessment requirements met. All documentation submitted and
+										approved.
 									</Text>
 								</div>
 								<div className="p-4 rounded-lg border">
@@ -887,9 +981,11 @@ export default function ImplementationProjectDetailPage() {
 										<Badge variant="destructive">1 Open</Badge>
 									</div>
 									<div className="space-y-2">
-										<div className="p-2 rounded bg-red-50 border border-red-200">
+										<div className="p-2 rounded bg-red-500/100/10 border border-red-500/40">
 											<Text className="font-medium text-sm">NCR-001: Design deviation identified</Text>
-											<Text variant="body2" className="text-muted-foreground">Requires corrective action</Text>
+											<Text variant="body2" className="text-muted-foreground">
+												Requires corrective action
+											</Text>
 										</div>
 									</div>
 								</div>
@@ -907,16 +1003,22 @@ export default function ImplementationProjectDetailPage() {
 						</CardHeader>
 						<CardContent>
 							<div className="grid grid-cols-3 gap-4 mb-6">
-								<div className="p-4 rounded-lg bg-blue-50">
-									<Text variant="body2" className="text-muted-foreground">Total Trips</Text>
+								<div className="p-4 rounded-lg bg-blue-500/100/10">
+									<Text variant="body2" className="text-muted-foreground">
+										Total Trips
+									</Text>
 									<Text className="text-2xl font-bold">12</Text>
 								</div>
-								<div className="p-4 rounded-lg bg-green-50">
-									<Text variant="body2" className="text-muted-foreground">Vehicles Used</Text>
+								<div className="p-4 rounded-lg bg-emerald-500/10">
+									<Text variant="body2" className="text-muted-foreground">
+										Vehicles Used
+									</Text>
 									<Text className="text-2xl font-bold">3</Text>
 								</div>
 								<div className="p-4 rounded-lg bg-purple-50">
-									<Text variant="body2" className="text-muted-foreground">Fuel Cost</Text>
+									<Text variant="body2" className="text-muted-foreground">
+										Fuel Cost
+									</Text>
 									<Text className="text-2xl font-bold">{formatCurrency(45000)}</Text>
 								</div>
 							</div>
@@ -936,14 +1038,18 @@ export default function ImplementationProjectDetailPage() {
 										<TableCell>Vehicle-001</TableCell>
 										<TableCell>Field Survey</TableCell>
 										<TableCell>{formatCurrency(3500)}</TableCell>
-										<TableCell><Badge variant="default">Completed</Badge></TableCell>
+										<TableCell>
+											<Badge variant="default">Completed</Badge>
+										</TableCell>
 									</TableRow>
 									<TableRow>
 										<TableCell>{formatDate(new Date().toISOString())}</TableCell>
 										<TableCell>Vehicle-002</TableCell>
 										<TableCell>Site Visit</TableCell>
 										<TableCell>{formatCurrency(2800)}</TableCell>
-										<TableCell><Badge variant="default">Completed</Badge></TableCell>
+										<TableCell>
+											<Badge variant="default">Completed</Badge>
+										</TableCell>
 									</TableRow>
 								</TableBody>
 							</Table>
@@ -963,22 +1069,30 @@ export default function ImplementationProjectDetailPage() {
 								<Button className="h-auto p-4 flex-col">
 									<Icon icon="solar:document-text-bold-duotone" size={32} className="mb-2" />
 									<Text className="font-semibold">Implementation Report</Text>
-									<Text variant="body2" className="text-muted-foreground">Generate comprehensive report</Text>
+									<Text variant="body2" className="text-muted-foreground">
+										Generate comprehensive report
+									</Text>
 								</Button>
 								<Button variant="outline" className="h-auto p-4 flex-col">
 									<Icon icon="solar:download-bold-duotone" size={32} className="mb-2" />
 									<Text className="font-semibold">Export PDF</Text>
-									<Text variant="body2" className="text-muted-foreground">Download as PDF</Text>
+									<Text variant="body2" className="text-muted-foreground">
+										Download as PDF
+									</Text>
 								</Button>
 								<Button variant="outline" className="h-auto p-4 flex-col">
 									<Icon icon="solar:file-excel-bold-duotone" size={32} className="mb-2" />
 									<Text className="font-semibold">Export Excel</Text>
-									<Text variant="body2" className="text-muted-foreground">Download as Excel</Text>
+									<Text variant="body2" className="text-muted-foreground">
+										Download as Excel
+									</Text>
 								</Button>
 								<Button variant="outline" className="h-auto p-4 flex-col">
 									<Icon icon="solar:check-circle-bold-duotone" size={32} className="mb-2" />
 									<Text className="font-semibold">Request Approval</Text>
-									<Text variant="body2" className="text-muted-foreground">Move to next phase</Text>
+									<Text variant="body2" className="text-muted-foreground">
+										Move to next phase
+									</Text>
 								</Button>
 							</div>
 						</CardContent>
@@ -1044,7 +1158,9 @@ export default function ImplementationProjectDetailPage() {
 								>
 									<Icon icon="solar:chat-round-dots-bold-duotone" size={32} className="mb-2" />
 									<Text className="font-semibold">Messenger</Text>
-									<Text variant="body2" className="text-muted-foreground">Project team chat</Text>
+									<Text variant="body2" className="text-muted-foreground">
+										Project team chat
+									</Text>
 								</Button>
 								<Button
 									variant="outline"
@@ -1053,7 +1169,9 @@ export default function ImplementationProjectDetailPage() {
 								>
 									<Icon icon="solar:chat-square-call-bold-duotone" size={32} className="mb-2" />
 									<Text className="font-semibold">Discussions</Text>
-									<Text variant="body2" className="text-muted-foreground">Project discussions</Text>
+									<Text variant="body2" className="text-muted-foreground">
+										Project discussions
+									</Text>
 								</Button>
 							</div>
 						</CardContent>

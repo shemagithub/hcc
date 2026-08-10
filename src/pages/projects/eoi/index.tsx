@@ -12,7 +12,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Text } from "@/ui/typography";
 import { toast } from "sonner";
 import eoiService, { type EOI as EOIType } from "@/api/services/eoiService";
+import { EOI_GO_DECISION_OPTIONS, type EOIGoDecision } from "@/constants/eoi-options";
 import { useCurrencyFormat } from "@/hooks/use-currency-format";
+import { buildDocumentViewerUrl } from "@/utils/document-utils";
+import { getProposalManagePath } from "@/utils/opportunity-routes";
 
 type EOI = EOIType;
 
@@ -35,6 +38,7 @@ export default function EOIPage() {
 	const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 	const [eoiToDelete, setEoiToDelete] = useState<EOI | null>(null);
 	const [isDeleting, setIsDeleting] = useState(false);
+	const [decisionLoadingId, setDecisionLoadingId] = useState<string | null>(null);
 	const [stats, setStats] = useState({
 		total: 0,
 		active: 0,
@@ -64,7 +68,7 @@ export default function EOIPage() {
 
 			const response = await eoiService.getEOIs(params);
 			setEois(response?.data || []);
-			
+
 			if (response?.stats) {
 				setStats({
 					total: response.stats.total || 0,
@@ -98,6 +102,67 @@ export default function EOIPage() {
 	const handleEditEOI = (eoi: EOI) => {
 		const idToUse = eoi.dbId || eoi.id;
 		navigate(`/projects/eoi/${idToUse}?tab=edit`);
+	};
+
+	const handleAttachEOI = (eoi: EOI) => {
+		const idToUse = eoi.dbId || eoi.id;
+		navigate(`/projects/eoi/${idToUse}?tab=edit`);
+	};
+
+	const handleViewAttachment = async (eoi: EOI) => {
+		try {
+			const idToUse = eoi.dbId || eoi.id;
+			const response = await eoiService.getEOIById(idToUse);
+			const eoiData = response?.data || response;
+			if (!eoiData?.attachedDocument) {
+				toast.error("No attachment found for this EOI");
+				return;
+			}
+			navigate(
+				buildDocumentViewerUrl(
+					String(idToUse),
+					eoiData.attachedDocument,
+					"eoi-attachment",
+					eoiData.attachedDocumentName,
+				),
+			);
+		} catch (error: any) {
+			toast.error(error.message || "Failed to open attachment");
+		}
+	};
+
+	const handleGoDecisionChange = async (eoi: EOI, goDecision: EOIGoDecision) => {
+		const rowKey = String(eoi.dbId || eoi.id);
+		const idToUse = eoi.dbId || eoi.id;
+
+		setDecisionLoadingId(rowKey);
+		try {
+			const response = await eoiService.updateEOI(idToUse, { goDecision });
+			const updated = response?.data ?? response;
+			setEois((prev) =>
+				prev.map((item) =>
+					String(item.dbId || item.id) === rowKey ? { ...item, goDecision: updated?.goDecision || goDecision } : item,
+				),
+			);
+
+			if (goDecision === "go") {
+				const proposalOpportunityId = updated?.proposalOpportunityId || updated?.opportunityId || eoi.opportunityId;
+				if (!proposalOpportunityId) {
+					toast.error("This EOI is not linked to an opportunity");
+					return;
+				}
+				toast.success(response?.message || "Moving to proposal...");
+				navigate(getProposalManagePath(proposalOpportunityId));
+				return;
+			}
+
+			toast.success(goDecision === "not_go" ? "EOI marked as Not Go" : response?.message || "Decision updated");
+		} catch (error: any) {
+			console.error("Error updating EOI decision:", error);
+			toast.error(error.message || "Failed to update decision");
+		} finally {
+			setDecisionLoadingId(null);
+		}
 	};
 
 	const handleDeleteEOI = (eoi: EOI) => {
@@ -219,6 +284,7 @@ export default function EOIPage() {
 								<TableHead>Organization</TableHead>
 								<TableHead>Value</TableHead>
 								<TableHead>Status</TableHead>
+								<TableHead>Decision</TableHead>
 								<TableHead>Deadline</TableHead>
 								<TableHead>Assigned To</TableHead>
 								<TableHead>Actions</TableHead>
@@ -227,13 +293,13 @@ export default function EOIPage() {
 						<TableBody>
 							{isLoading ? (
 								<TableRow>
-									<TableCell colSpan={7} className="text-center py-8">
+									<TableCell colSpan={8} className="text-center py-8">
 										<Text>Loading EOIs...</Text>
 									</TableCell>
 								</TableRow>
 							) : eois.length === 0 ? (
 								<TableRow>
-									<TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+									<TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
 										No EOIs found
 									</TableCell>
 								</TableRow>
@@ -252,6 +318,24 @@ export default function EOIPage() {
 											<Badge variant={statusColors[eoi.status]}>{getStatusLabel(eoi.status)}</Badge>
 										</TableCell>
 										<TableCell>
+											<Select
+												value={eoi.goDecision || "pending"}
+												onValueChange={(value: EOIGoDecision) => void handleGoDecisionChange(eoi, value)}
+												disabled={decisionLoadingId === String(eoi.dbId || eoi.id)}
+											>
+												<SelectTrigger className="w-[130px] h-8">
+													<SelectValue placeholder="Decision" />
+												</SelectTrigger>
+												<SelectContent>
+													{EOI_GO_DECISION_OPTIONS.map((option) => (
+														<SelectItem key={option.value} value={option.value}>
+															{option.label}
+														</SelectItem>
+													))}
+												</SelectContent>
+											</Select>
+										</TableCell>
+										<TableCell>
 											<div className="text-sm">
 												<div>{eoi.deadline}</div>
 												<div className="text-muted-foreground">Submitted: {eoi.submissionDate}</div>
@@ -260,24 +344,28 @@ export default function EOIPage() {
 										<TableCell>{eoi.assignedTo || "-"}</TableCell>
 										<TableCell>
 											<div className="flex items-center space-x-2">
-												<Button 
-													variant="ghost" 
-													size="sm"
-													onClick={() => handleViewEOI(eoi)}
-													title="View EOI"
-												>
+												<Button variant="ghost" size="sm" onClick={() => handleViewEOI(eoi)} title="View EOI">
 													<Icon icon="solar:eye-bold-duotone" className="h-4 w-4" />
 												</Button>
-												<Button 
-													variant="ghost" 
-													size="sm"
-													onClick={() => handleEditEOI(eoi)}
-													title="Edit EOI"
-												>
+												<Button variant="ghost" size="sm" onClick={() => handleEditEOI(eoi)} title="Edit EOI">
 													<Icon icon="solar:edit-bold-duotone" className="h-4 w-4" />
 												</Button>
-												<Button 
-													variant="ghost" 
+												{eoi.hasAttachedDocument ? (
+													<Button
+														variant="ghost"
+														size="sm"
+														onClick={() => handleViewAttachment(eoi)}
+														title="View Attachment"
+													>
+														<Icon icon="solar:paperclip-bold-duotone" className="h-4 w-4" />
+													</Button>
+												) : (
+													<Button variant="ghost" size="sm" onClick={() => handleAttachEOI(eoi)} title="Attach File">
+														<Icon icon="solar:upload-bold-duotone" className="h-4 w-4" />
+													</Button>
+												)}
+												<Button
+													variant="ghost"
 													size="sm"
 													onClick={() => handleDeleteEOI(eoi)}
 													title="Delete EOI"
@@ -343,11 +431,7 @@ export default function EOIPage() {
 						>
 							Cancel
 						</Button>
-						<Button
-							variant="destructive"
-							onClick={confirmDeleteEOI}
-							disabled={isDeleting}
-						>
+						<Button variant="destructive" onClick={confirmDeleteEOI} disabled={isDeleting}>
 							{isDeleting ? (
 								<>
 									<Icon icon="solar:loading-bold-duotone" className="h-4 w-4 mr-2 animate-spin" />

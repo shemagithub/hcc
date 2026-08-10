@@ -10,6 +10,14 @@ export default function ManageProjects() {
 
 	const managementCards = [
 		{
+			title: "Implementation Management",
+			description: "Manage every project — phases, tasks, team, risks, and deliverables per project",
+			icon: "solar:settings-bold-duotone",
+			path: "/projects/implementation",
+			color: "text-primary",
+			bgColor: "bg-primary/10",
+		},
+		{
 			title: "Project Timelines",
 			description: "Visualize project progress with Gantt charts and milestone tracking",
 			icon: "solar:calendar-bold-duotone",
@@ -66,13 +74,15 @@ export default function ManageProjects() {
 			{/* Management Cards Grid */}
 			<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 				{managementCards.map((card) => (
-					<Card 
-						key={card.path} 
+					<Card
+						key={card.path}
 						className="hover:shadow-lg transition-all duration-200 cursor-pointer group"
 						onClick={() => navigate(card.path)}
 					>
 						<CardHeader>
-							<div className={`w-16 h-16 ${card.bgColor} rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform`}>
+							<div
+								className={`w-16 h-16 ${card.bgColor} rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform`}
+							>
 								<Icon icon={card.icon} size={32} className={card.color} />
 							</div>
 							<CardTitle className="text-xl">{card.title}</CardTitle>
@@ -81,8 +91,8 @@ export default function ManageProjects() {
 							<Text variant="body2" className="text-muted-foreground mb-4">
 								{card.description}
 							</Text>
-							<Button 
-								className="w-full" 
+							<Button
+								className="w-full"
 								variant="outline"
 								onClick={(e) => {
 									e.stopPropagation();
@@ -163,4 +173,3 @@ export default function ManageProjects() {
 		</div>
 	);
 }
-

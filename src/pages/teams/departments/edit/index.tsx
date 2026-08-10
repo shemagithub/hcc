@@ -8,6 +8,7 @@ import { Label } from "@/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { Textarea } from "@/ui/textarea";
 import { toast } from "sonner";
+import PhoneInput from "@/components/phone-input";
 import { departmentService, Department, CreateDepartmentRequest } from "@/api/services/departmentService";
 
 interface EditDepartmentForm {
@@ -25,7 +26,7 @@ interface EditDepartmentForm {
 
 const locationOptions = [
 	"Headquarters - Floor 1",
-	"Headquarters - Floor 2", 
+	"Headquarters - Floor 2",
 	"Headquarters - Floor 3",
 	"Branch Office - Downtown",
 	"Branch Office - Suburbs",
@@ -35,7 +36,7 @@ const locationOptions = [
 export default function EditDepartmentPage() {
 	const navigate = useNavigate();
 	const { id } = useParams<{ id: string }>();
-	
+
 	const [formData, setFormData] = useState<EditDepartmentForm>({
 		name: "",
 		description: "",
@@ -65,7 +66,7 @@ export default function EditDepartmentPage() {
 			try {
 				setIsLoading(true);
 				const response = await departmentService.getDepartmentById(parseInt(id));
-				
+
 				if (response.success && response.data) {
 					const department = response.data;
 					setFormData({
@@ -101,7 +102,7 @@ export default function EditDepartmentPage() {
 			...prev,
 			[field]: value,
 		}));
-		
+
 		// Clear error when user starts typing
 		if (errors[field]) {
 			setErrors((prev) => ({
@@ -150,7 +151,7 @@ export default function EditDepartmentPage() {
 
 	const handleSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
-		
+
 		if (!id) {
 			toast.error("Department ID is required");
 			return;
@@ -180,7 +181,7 @@ export default function EditDepartmentPage() {
 			};
 
 			const response = await departmentService.updateDepartment(parseInt(id), departmentData);
-			
+
 			if (response.success) {
 				toast.success("Department updated successfully!");
 				// Navigate back to departments list
@@ -190,7 +191,7 @@ export default function EditDepartmentPage() {
 			}
 		} catch (error: any) {
 			console.error("Error updating department:", error);
-			
+
 			// Handle specific error cases
 			if (error.message.includes("Department code already exists")) {
 				setErrors({ departmentCode: "Department code already exists" });
@@ -241,9 +242,7 @@ export default function EditDepartmentPage() {
 			<Card className="max-w-4xl">
 				<CardHeader>
 					<CardTitle>Department Information</CardTitle>
-					<CardDescription>
-						Update the department details. All fields marked with * are required.
-					</CardDescription>
+					<CardDescription>Update the department details. All fields marked with * are required.</CardDescription>
 				</CardHeader>
 				<CardContent>
 					<form onSubmit={handleSubmit} className="space-y-6">
@@ -263,9 +262,7 @@ export default function EditDepartmentPage() {
 										required
 										className={errors.name ? "border-destructive" : ""}
 									/>
-									{errors.name && (
-										<p className="text-sm text-destructive">{errors.name}</p>
-									)}
+									{errors.name && <p className="text-sm text-destructive">{errors.name}</p>}
 								</div>
 								<div className="space-y-2">
 									<Label htmlFor="departmentCode">
@@ -279,12 +276,8 @@ export default function EditDepartmentPage() {
 										required
 										className={errors.departmentCode ? "border-destructive" : ""}
 									/>
-									{errors.departmentCode && (
-										<p className="text-sm text-destructive">{errors.departmentCode}</p>
-									)}
-									<p className="text-xs text-muted-foreground">
-										Unique identifier for the department
-									</p>
+									{errors.departmentCode && <p className="text-sm text-destructive">{errors.departmentCode}</p>}
+									<p className="text-xs text-muted-foreground">Unique identifier for the department</p>
 								</div>
 							</div>
 							<div className="space-y-2">
@@ -300,9 +293,7 @@ export default function EditDepartmentPage() {
 									required
 									className={errors.description ? "border-destructive" : ""}
 								/>
-								{errors.description && (
-									<p className="text-sm text-destructive">{errors.description}</p>
-								)}
+								{errors.description && <p className="text-sm text-destructive">{errors.description}</p>}
 							</div>
 						</div>
 
@@ -326,14 +317,10 @@ export default function EditDepartmentPage() {
 											))}
 										</SelectContent>
 									</Select>
-									{errors.location && (
-										<p className="text-sm text-destructive">{errors.location}</p>
-									)}
+									{errors.location && <p className="text-sm text-destructive">{errors.location}</p>}
 								</div>
 								<div className="space-y-2">
-									<Label htmlFor="budget">
-										Annual Budget
-									</Label>
+									<Label htmlFor="budget">Annual Budget</Label>
 									<Input
 										id="budget"
 										type="text"
@@ -342,12 +329,8 @@ export default function EditDepartmentPage() {
 										placeholder="Enter budget amount (e.g., 500000)"
 										className={errors.budget ? "border-destructive" : ""}
 									/>
-									{errors.budget && (
-										<p className="text-sm text-destructive">{errors.budget}</p>
-									)}
-									<p className="text-xs text-muted-foreground">
-										Optional: Enter annual budget for the department
-									</p>
+									{errors.budget && <p className="text-sm text-destructive">{errors.budget}</p>}
+									<p className="text-xs text-muted-foreground">Optional: Enter annual budget for the department</p>
 								</div>
 							</div>
 						</div>
@@ -357,24 +340,17 @@ export default function EditDepartmentPage() {
 							<h3 className="text-lg font-medium">Contact Information</h3>
 							<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 								<div className="space-y-2">
-									<Label htmlFor="phone">
-										Phone Number
-									</Label>
-									<Input
+									<Label htmlFor="phone">Phone Number</Label>
+									<PhoneInput
 										id="phone"
-										type="tel"
 										value={formData.phone}
-										onChange={(e) => handleInputChange("phone", e.target.value)}
-										placeholder="Enter phone number"
+										onChange={(phone) => handleInputChange("phone", phone)}
+										placeholder="788 123 456"
 									/>
-									<p className="text-xs text-muted-foreground">
-										Optional: Department contact number
-									</p>
+									<p className="text-xs text-muted-foreground">Optional: Department contact number</p>
 								</div>
 								<div className="space-y-2">
-									<Label htmlFor="email">
-										Email Address
-									</Label>
+									<Label htmlFor="email">Email Address</Label>
 									<Input
 										id="email"
 										type="email"
@@ -383,18 +359,12 @@ export default function EditDepartmentPage() {
 										placeholder="Enter email address"
 										className={errors.email ? "border-destructive" : ""}
 									/>
-									{errors.email && (
-										<p className="text-sm text-destructive">{errors.email}</p>
-									)}
-									<p className="text-xs text-muted-foreground">
-										Optional: Department email address
-									</p>
+									{errors.email && <p className="text-sm text-destructive">{errors.email}</p>}
+									<p className="text-xs text-muted-foreground">Optional: Department email address</p>
 								</div>
 							</div>
 							<div className="space-y-2">
-								<Label htmlFor="website">
-									Website URL
-								</Label>
+								<Label htmlFor="website">Website URL</Label>
 								<Input
 									id="website"
 									type="url"
@@ -403,12 +373,8 @@ export default function EditDepartmentPage() {
 									placeholder="https://example.com"
 									className={errors.website ? "border-destructive" : ""}
 								/>
-								{errors.website && (
-									<p className="text-sm text-destructive">{errors.website}</p>
-								)}
-								<p className="text-xs text-muted-foreground">
-									Optional: Department website or portal URL
-								</p>
+								{errors.website && <p className="text-sm text-destructive">{errors.website}</p>}
+								<p className="text-xs text-muted-foreground">Optional: Department website or portal URL</p>
 							</div>
 						</div>
 
@@ -448,7 +414,12 @@ export default function EditDepartmentPage() {
 
 						{/* Form Actions */}
 						<div className="flex justify-end space-x-4 pt-6 border-t">
-							<Button type="button" variant="outline" onClick={() => navigate("/teams/departments")} disabled={isSubmitting}>
+							<Button
+								type="button"
+								variant="outline"
+								onClick={() => navigate("/teams/departments")}
+								disabled={isSubmitting}
+							>
 								Cancel
 							</Button>
 							<Button type="submit" disabled={isSubmitting}>

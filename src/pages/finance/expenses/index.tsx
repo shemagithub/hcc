@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import expenseService, { type Expense } from "@/api/services/expenseService";
 import { useCurrencyFormat } from "@/hooks/use-currency-format";
 import { useCurrentUserDepartment } from "@/hooks/use-current-user-department";
+import { useConfirm } from "@/components/confirm-dialog";
 
 const statusColors = {
 	draft: "secondary",
@@ -28,6 +29,7 @@ const statusLabels = {
 
 export default function ExpensesPage() {
 	const navigate = useNavigate();
+	const { confirm } = useConfirm();
 	const location = useLocation();
 	const { formatCurrency } = useCurrencyFormat();
 	const { departmentId, departmentName, hasDepartment } = useCurrentUserDepartment();
@@ -49,10 +51,10 @@ export default function ExpensesPage() {
 	const loadExpenses = async () => {
 		try {
 			setIsLoading(true);
-			
+
 			// Build query params with department & optional category filtering
 			const params: any = { limit: 1000 };
-			
+
 			if (hasDepartment && departmentId) {
 				params.departmentId = departmentId;
 			} else if (hasDepartment && departmentName) {
@@ -64,7 +66,7 @@ export default function ExpensesPage() {
 			if (category) {
 				params.category = category;
 			}
-			
+
 			const response = await expenseService.getExpenses(params);
 			if (response.success && response.data) {
 				const expensesData = Array.isArray(response.data) ? response.data : [];
@@ -106,10 +108,9 @@ export default function ExpensesPage() {
 	};
 
 	const handleDelete = async (expense: Expense) => {
-		const id = expense.id ?? expense.dbId;
-		if (!id) return;
-		const confirmed = window.confirm("Are you sure you want to delete this expense?");
-		if (!confirmed) return;
+		const id = expense.dbId ?? expense.id;
+		if (id == null) return;
+		if (!(await confirm("Are you sure you want to delete this expense?"))) return;
 
 		try {
 			await expenseService.deleteExpense(id);
@@ -127,9 +128,7 @@ export default function ExpensesPage() {
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Expenses</h1>
-					<Text className="text-gray-600 mt-1">
-						Track and manage all business expenses
-					</Text>
+					<Text className="text-gray-600 mt-1">Track and manage all business expenses</Text>
 				</div>
 				<div className="flex items-center gap-3">
 					<Input
@@ -242,9 +241,7 @@ export default function ExpensesPage() {
 							<TableBody>
 								{filteredExpenses.map((expense) => (
 									<TableRow key={expense.id || expense.dbId}>
-										<TableCell className="font-medium">
-											{expense.id || `EXP-${expense.dbId}`}
-										</TableCell>
+										<TableCell className="font-medium">{expense.id || `EXP-${expense.dbId}`}</TableCell>
 										<TableCell className="max-w-xs truncate" title={expense.description}>
 											{expense.description}
 										</TableCell>
@@ -252,21 +249,13 @@ export default function ExpensesPage() {
 											<Badge variant="outline">{expense.category}</Badge>
 										</TableCell>
 										<TableCell>{expense.projectName || "-"}</TableCell>
-										<TableCell className="font-semibold text-red-600">
-											{formatCurrency(expense.amount || 0)}
-										</TableCell>
+										<TableCell className="font-semibold text-red-600">{formatCurrency(expense.amount || 0)}</TableCell>
 										<TableCell>
-											{expense.expenseDate
-												? new Date(expense.expenseDate).toLocaleDateString()
-												: "-"}
+											{expense.expenseDate ? new Date(expense.expenseDate).toLocaleDateString() : "-"}
 										</TableCell>
 										<TableCell>
 											<Badge variant={getStatusBadgeVariant(expense.status)}>
-												{statusLabels[
-													expense.status as keyof typeof statusLabels
-												] ||
-													expense.status ||
-													"Unknown"}
+												{statusLabels[expense.status as keyof typeof statusLabels] || expense.status || "Unknown"}
 											</Badge>
 										</TableCell>
 										<TableCell>{expense.vendor || "-"}</TableCell>
@@ -275,38 +264,19 @@ export default function ExpensesPage() {
 												<Button
 													variant="outline"
 													size="icon"
-													onClick={() =>
-														navigate(
-															`/finance/expenses/${
-																expense.id ?? expense.dbId
-															}`,
-														)
-													}
+													onClick={() => navigate(`/finance/expenses/${expense.id ?? expense.dbId}`)}
 												>
 													<Icon icon="solar:eye-bold-duotone" size={16} />
 												</Button>
 												<Button
 													variant="outline"
 													size="icon"
-													onClick={() =>
-														navigate(
-															`/finance/expenses/${
-																expense.id ?? expense.dbId
-															}`,
-														)
-													}
+													onClick={() => navigate(`/finance/expenses/${expense.id ?? expense.dbId}`)}
 												>
 													<Icon icon="solar:pen-bold-duotone" size={16} />
 												</Button>
-												<Button
-													variant="destructive"
-													size="icon"
-													onClick={() => handleDelete(expense)}
-												>
-													<Icon
-														icon="solar:trash-bin-minimalistic-bold-duotone"
-														size={16}
-													/>
+												<Button variant="destructive" size="icon" onClick={() => handleDelete(expense)}>
+													<Icon icon="solar:trash-bin-minimalistic-bold-duotone" size={16} />
 												</Button>
 											</div>
 										</TableCell>

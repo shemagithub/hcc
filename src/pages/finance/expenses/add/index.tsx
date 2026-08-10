@@ -14,13 +14,13 @@ import projectService from "@/api/services/projectService";
 import { useCurrencyFormat } from "@/hooks/use-currency-format";
 
 const expenseCategories = [
-	'Personnel',
-	'Transport & Fuel',
-	'Field Activities',
-	'Consultants',
-	'Materials',
-	'Equipment',
-	'Other'
+	"Personnel",
+	"Transport & Fuel",
+	"Field Activities",
+	"Consultants",
+	"Materials",
+	"Equipment",
+	"Other",
 ] as const;
 
 export default function AddExpensePage() {
@@ -36,11 +36,11 @@ export default function AddExpensePage() {
 	const [isDragging, setIsDragging] = useState(false);
 
 	const [formData, setFormData] = useState<CreateExpenseRequest>({
-		category: 'Other',
+		category: "Other",
 		description: "",
 		amount: 0,
 		currency: "USD",
-		expenseDate: new Date().toISOString().split('T')[0],
+		expenseDate: new Date().toISOString().split("T")[0],
 		status: "pending",
 		projectId: null,
 		vendor: null,
@@ -92,11 +92,11 @@ export default function AddExpensePage() {
 	};
 
 	const formatFileSize = (bytes: number): string => {
-		if (bytes === 0) return '0 Bytes';
+		if (bytes === 0) return "0 Bytes";
 		const k = 1024;
-		const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+		const sizes = ["Bytes", "KB", "MB", "GB"];
 		const i = Math.floor(Math.log(bytes) / Math.log(k));
-		return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+		return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + " " + sizes[i];
 	};
 
 	const handleFileSelect = async (file: File) => {
@@ -104,7 +104,7 @@ export default function AddExpensePage() {
 		// Base64 encoding increases size by ~33%, so 200MB becomes ~267MB
 		// MySQL max_allowed_packet is set to 300MB, so this is safe
 		const maxSize = 200 * 1024 * 1024; // 200MB limit
-		
+
 		if (file.size > maxSize) {
 			toast.error(`File "${file.name}" exceeds 200MB limit. Please upload a smaller file.`);
 			return;
@@ -112,22 +112,22 @@ export default function AddExpensePage() {
 
 		try {
 			setIsUploadingFile(true);
-			
+
 			// Show progress for large files
 			if (file.size > 10 * 1024 * 1024) {
 				toast.info(`Processing large file "${file.name}" (${formatFileSize(file.size)})...`, {
 					duration: 3000,
 				});
 			}
-			
+
 			const base64 = await convertFileToBase64(file);
-			
+
 			// Extract base64 data (remove data URL prefix if present)
 			const base64Data = base64.includes(",") ? base64.split(",")[1] : base64;
-			
+
 			// No size check here - let the backend handle it with proper max_allowed_packet setting
 			// The backend will set max_allowed_packet to 300MB, which can handle files up to ~200MB
-			
+
 			setSelectedFile(file);
 			setFormData({
 				...formData,
@@ -136,7 +136,7 @@ export default function AddExpensePage() {
 				receiptType: file.type || "application/octet-stream",
 				receiptSize: formatFileSize(file.size),
 			});
-			
+
 			toast.success(`File "${file.name}" ready to upload`);
 		} catch (error) {
 			console.error(`Error converting file ${file.name}:`, error);
@@ -150,7 +150,7 @@ export default function AddExpensePage() {
 		if (e.target.files && e.target.files[0]) {
 			handleFileSelect(e.target.files[0]);
 		}
-		e.target.value = '';
+		e.target.value = "";
 	};
 
 	const handleDragEnter = (e: React.DragEvent) => {
@@ -190,7 +190,7 @@ export default function AddExpensePage() {
 			receiptSize: null,
 		});
 		if (fileInputRef.current) {
-			fileInputRef.current.value = '';
+			fileInputRef.current.value = "";
 		}
 	};
 
@@ -231,9 +231,7 @@ export default function AddExpensePage() {
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Add Expense</h1>
-					<Text className="text-gray-600 mt-1">
-						Record a new business expense
-					</Text>
+					<Text className="text-gray-600 mt-1">Record a new business expense</Text>
 				</div>
 				<Button variant="outline" onClick={() => navigate("/finance/expenses")}>
 					<Icon icon="solar:arrow-left-bold-duotone" size={18} className="mr-2" />
@@ -321,7 +319,9 @@ export default function AddExpensePage() {
 								<Label htmlFor="project">Project</Label>
 								<Select
 									value={formData.projectId?.toString() || "placeholder"}
-									onValueChange={(value) => setFormData({ ...formData, projectId: value === "placeholder" ? null : parseInt(value) })}
+									onValueChange={(value) =>
+										setFormData({ ...formData, projectId: value === "placeholder" ? null : parseInt(value) })
+									}
 									disabled={isLoadingProjects}
 								>
 									<SelectTrigger id="project">
@@ -329,11 +329,16 @@ export default function AddExpensePage() {
 									</SelectTrigger>
 									<SelectContent>
 										<SelectItem value="placeholder">None</SelectItem>
-										{projects.map((project) => (
-											<SelectItem key={project.id || project.dbId} value={(project.id || project.dbId)?.toString() || ""}>
-												{project.name}
-											</SelectItem>
-										))}
+										{projects
+											.filter((project) => project.id || project.dbId)
+											.map((project) => {
+												const projectId = String(project.id || project.dbId);
+												return (
+													<SelectItem key={projectId} value={projectId}>
+														{project.name}
+													</SelectItem>
+												);
+											})}
 									</SelectContent>
 								</Select>
 							</div>
@@ -384,8 +389,8 @@ export default function AddExpensePage() {
 										isDragging
 											? "border-primary bg-primary/5"
 											: selectedFile
-											? "border-green-500 bg-green-50"
-											: "border-gray-300 hover:border-gray-400"
+												? "border-green-500 bg-green-50"
+												: "border-gray-300 hover:border-gray-400"
 									}`}
 									onDragEnter={handleDragEnter}
 									onDragOver={handleDragOver}
@@ -399,13 +404,7 @@ export default function AddExpensePage() {
 											<Text variant="body2" className="text-muted-foreground">
 												{formData.receiptSize}
 											</Text>
-											<Button
-												type="button"
-												variant="outline"
-												size="sm"
-												onClick={handleRemoveFile}
-												className="mt-2"
-											>
+											<Button type="button" variant="outline" size="sm" onClick={handleRemoveFile} className="mt-2">
 												<Icon icon="solar:trash-bin-trash-bold-duotone" size={16} className="mr-2" />
 												Remove File
 											</Button>
@@ -413,9 +412,7 @@ export default function AddExpensePage() {
 									) : (
 										<div className="space-y-2">
 											<Icon icon="solar:file-plus-bold-duotone" size={48} className="mx-auto text-gray-400" />
-											<Text className="text-sm text-gray-600">
-												Drag and drop a receipt here, or click to browse
-											</Text>
+											<Text className="text-sm text-gray-600">Drag and drop a receipt here, or click to browse</Text>
 											<Text variant="body2" className="text-muted-foreground">
 												Supports images and PDFs (max 200MB)
 											</Text>
@@ -483,27 +480,33 @@ export default function AddExpensePage() {
 								<div className="space-y-2">
 									<div className="flex justify-between">
 										<Text variant="body2">Category:</Text>
-										<Text variant="body2" className="font-semibold">{formData.category}</Text>
+										<Text variant="body2" className="font-semibold">
+											{formData.category}
+										</Text>
 									</div>
 									<div className="flex justify-between">
 										<Text variant="body2">Amount:</Text>
-										<Text variant="body2" className="font-semibold">{formatCurrency(formData.amount || 0)}</Text>
+										<Text variant="body2" className="font-semibold">
+											{formatCurrency(formData.amount || 0)}
+										</Text>
 									</div>
 									<div className="flex justify-between">
 										<Text variant="body2">Date:</Text>
 										<Text variant="body2" className="font-semibold">
-											{formData.expenseDate ? new Date(formData.expenseDate).toLocaleDateString() : 'Not set'}
+											{formData.expenseDate ? new Date(formData.expenseDate).toLocaleDateString() : "Not set"}
 										</Text>
 									</div>
 									<div className="flex justify-between">
 										<Text variant="body2">Status:</Text>
-										<Text variant="body2" className="font-semibold capitalize">{formData.status}</Text>
+										<Text variant="body2" className="font-semibold capitalize">
+											{formData.status}
+										</Text>
 									</div>
 									{formData.projectId && (
 										<div className="flex justify-between">
 											<Text variant="body2">Project:</Text>
 											<Text variant="body2" className="font-semibold">
-												{projects.find(p => (p.id || p.dbId) === formData.projectId)?.name || 'Unknown'}
+												{projects.find((p) => (p.id || p.dbId) === formData.projectId)?.name || "Unknown"}
 											</Text>
 										</div>
 									)}
@@ -523,9 +526,11 @@ export default function AddExpensePage() {
 								<div className="space-y-2">
 									{expenseCategories.map((category) => (
 										<div key={category} className="flex items-center gap-2">
-											<div className={`w-2 h-2 rounded-full ${
-												category === formData.category ? 'bg-primary' : 'bg-gray-300'
-											}`} />
+											<div
+												className={`w-2 h-2 rounded-full ${
+													category === formData.category ? "bg-primary" : "bg-gray-300"
+												}`}
+											/>
 											<Text variant="body2">{category}</Text>
 										</div>
 									))}

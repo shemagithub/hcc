@@ -7,12 +7,15 @@ import { Text, Title } from "@/ui/typography";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/ui/dialog";
 import { Label } from "@/ui/label";
 import { useState, useEffect, useMemo } from "react";
+import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import projectService, { type Project } from "@/api/services/projectService";
 import taskService, { type Task } from "@/api/services/taskService";
 
 export default function ProjectTimelines() {
-	const [selectedProject, setSelectedProject] = useState<string>("all");
+	const [searchParams] = useSearchParams();
+	const initialProject = searchParams.get("projectId") || "all";
+	const [selectedProject, setSelectedProject] = useState<string>(initialProject);
 	const [viewMode, setViewMode] = useState("gantt");
 	const [isLoadingProjects, setIsLoadingProjects] = useState(false);
 	const [isLoadingTasks, setIsLoadingTasks] = useState(false);
@@ -28,8 +31,8 @@ export default function ProjectTimelines() {
 				setProjects(response.data);
 			}
 		} catch (error: any) {
-			console.error('Error loading projects:', error);
-			toast.error(error.message || 'Failed to load projects');
+			console.error("Error loading projects:", error);
+			toast.error(error.message || "Failed to load projects");
 		} finally {
 			setIsLoadingProjects(false);
 		}
@@ -40,16 +43,16 @@ export default function ProjectTimelines() {
 		try {
 			setIsLoadingTasks(true);
 			const projectId = selectedProject !== "all" ? parseInt(selectedProject) : undefined;
-			const response = await taskService.getTasks({ 
+			const response = await taskService.getTasks({
 				projectId,
-				limit: 100 
+				limit: 100,
 			});
 			if (response.success && response.data) {
 				setTasks(response.data);
 			}
 		} catch (error: any) {
-			console.error('Error loading tasks:', error);
-			toast.error(error.message || 'Failed to load tasks');
+			console.error("Error loading tasks:", error);
+			toast.error(error.message || "Failed to load tasks");
 		} finally {
 			setIsLoadingTasks(false);
 		}
@@ -102,20 +105,20 @@ export default function ProjectTimelines() {
 	// Calculate timeline position for Gantt chart
 	const calculateTimelinePosition = (startDate: string | null, endDate: string) => {
 		if (!startDate) return { left: "0%", width: "0%" };
-		
+
 		const start = new Date(startDate);
 		const end = new Date(endDate);
-		
+
 		// Get all task dates to determine project range
 		const allDates = tasks
-			.filter(t => t.startDate && t.dueDate)
-			.flatMap(t => [new Date(t.startDate!), new Date(t.dueDate)]);
-		
+			.filter((t) => t.startDate && t.dueDate)
+			.flatMap((t) => [new Date(t.startDate!), new Date(t.dueDate)]);
+
 		if (allDates.length === 0) return { left: "0%", width: "0%" };
-		
-		const projectStart = new Date(Math.min(...allDates.map(d => d.getTime())));
-		const projectEnd = new Date(Math.max(...allDates.map(d => d.getTime())));
-		
+
+		const projectStart = new Date(Math.min(...allDates.map((d) => d.getTime())));
+		const projectEnd = new Date(Math.max(...allDates.map((d) => d.getTime())));
+
 		// Add some padding
 		projectStart.setMonth(projectStart.getMonth() - 1);
 		projectEnd.setMonth(projectEnd.getMonth() + 1);
@@ -133,14 +136,14 @@ export default function ProjectTimelines() {
 	// Get month labels for timeline
 	const getMonthLabels = () => {
 		const allDates = tasks
-			.filter(t => t.startDate && t.dueDate)
-			.flatMap(t => [new Date(t.startDate!), new Date(t.dueDate)]);
-		
+			.filter((t) => t.startDate && t.dueDate)
+			.flatMap((t) => [new Date(t.startDate!), new Date(t.dueDate)]);
+
 		if (allDates.length === 0) return ["No tasks"];
-		
-		const projectStart = new Date(Math.min(...allDates.map(d => d.getTime())));
-		const projectEnd = new Date(Math.max(...allDates.map(d => d.getTime())));
-		
+
+		const projectStart = new Date(Math.min(...allDates.map((d) => d.getTime())));
+		const projectEnd = new Date(Math.max(...allDates.map((d) => d.getTime())));
+
 		projectStart.setMonth(projectStart.getMonth() - 1);
 		projectEnd.setMonth(projectEnd.getMonth() + 1);
 
@@ -150,19 +153,19 @@ export default function ProjectTimelines() {
 			months.push(new Date(current));
 			current.setMonth(current.getMonth() + 1);
 		}
-		
-		return months.map(m => m.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }));
+
+		return months.map((m) => m.toLocaleDateString("en-US", { month: "short", year: "numeric" }));
 	};
 
 	// Calendar View Component
-	const CalendarView = ({ 
-		tasks, 
-		projects, 
+	const CalendarView = ({
+		tasks,
+		projects,
 		selectedProject,
 		getStatusColor,
-		getStatusLabel 
-	}: { 
-		tasks: Task[]; 
+		getStatusLabel,
+	}: {
+		tasks: Task[];
 		projects: Project[];
 		selectedProject: string;
 		getStatusColor: (status: string) => string;
@@ -174,13 +177,13 @@ export default function ProjectTimelines() {
 
 		// Get tasks for a specific date
 		const getTasksForDate = (date: Date) => {
-			const dateStr = date.toISOString().split('T')[0];
-			return tasks.filter(task => {
+			const dateStr = date.toISOString().split("T")[0];
+			return tasks.filter((task) => {
 				if (!task.startDate && !task.dueDate) return false;
-				
-				const startDate = task.startDate ? new Date(task.startDate).toISOString().split('T')[0] : null;
-				const dueDate = task.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : null;
-				
+
+				const startDate = task.startDate ? new Date(task.startDate).toISOString().split("T")[0] : null;
+				const dueDate = task.dueDate ? new Date(task.dueDate).toISOString().split("T")[0] : null;
+
 				// Task is on this date if:
 				// 1. It starts on this date
 				// 2. It's due on this date
@@ -192,7 +195,7 @@ export default function ProjectTimelines() {
 				} else if (dueDate) {
 					return dateStr === dueDate;
 				}
-				
+
 				return false;
 			});
 		};
@@ -207,7 +210,7 @@ export default function ProjectTimelines() {
 			const startingDayOfWeek = firstDay.getDay();
 
 			const days = [];
-			
+
 			// Add empty cells for days before the first day of the month
 			for (let i = 0; i < startingDayOfWeek; i++) {
 				days.push(null);
@@ -221,7 +224,7 @@ export default function ProjectTimelines() {
 			return days;
 		}, [currentDate]);
 
-		const monthName = currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+		const monthName = currentDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
 		const goToPreviousMonth = () => {
 			setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
@@ -242,9 +245,10 @@ export default function ProjectTimelines() {
 						<CardTitle className="flex items-center gap-2">
 							<Icon icon="solar:calendar-bold-duotone" size={20} />
 							Calendar View -{" "}
-							{selectedProject === "all" 
-								? "All Projects" 
-								: projects.find((p) => p.dbId?.toString() === selectedProject || p.id === selectedProject)?.name || "Selected Project"}
+							{selectedProject === "all"
+								? "All Projects"
+								: projects.find((p) => p.dbId?.toString() === selectedProject || p.id === selectedProject)?.name ||
+									"Selected Project"}
 						</CardTitle>
 						<div className="flex items-center gap-2">
 							<Button variant="outline" size="sm" onClick={goToPreviousMonth}>
@@ -284,21 +288,21 @@ export default function ProjectTimelines() {
 							<div className="grid grid-cols-7 gap-2">
 								{calendarDays.map((date, index) => {
 									if (!date) {
-										return <div key={`empty-${index}`} className="min-h-[100px] border border-gray-200 rounded bg-gray-50" />;
+										return (
+											<div key={`empty-${index}`} className="min-h-[100px] border border-gray-200 rounded bg-gray-50" />
+										);
 									}
 
-									const dateStr = date.toISOString().split('T')[0];
+									const dateStr = date.toISOString().split("T")[0];
 									const dayTasks = getTasksForDate(date);
-									const isToday = dateStr === new Date().toISOString().split('T')[0];
+									const isToday = dateStr === new Date().toISOString().split("T")[0];
 									const isPastMonth = date.getMonth() !== currentDate.getMonth();
 
 									return (
 										<div
 											key={dateStr}
 											className={`min-h-[100px] border rounded p-2 ${
-												isToday 
-													? "border-primary bg-primary/5" 
-													: "border-gray-200 bg-white"
+												isToday ? "border-primary bg-primary/5" : "border-gray-200 bg-white"
 											} ${isPastMonth ? "opacity-50" : ""}`}
 										>
 											<div className={`text-sm font-semibold mb-1 ${isToday ? "text-primary" : "text-gray-700"}`}>
@@ -306,10 +310,12 @@ export default function ProjectTimelines() {
 											</div>
 											<div className="space-y-1 overflow-y-auto max-h-[80px]">
 												{dayTasks.slice(0, 3).map((task) => {
-													const project = projects.find((p) => p.dbId === task.projectId || p.id === task.projectId?.toString());
+													const project = projects.find(
+														(p) => p.dbId === task.projectId || p.id === task.projectId?.toString(),
+													);
 													const isStartDate = task.startDate === dateStr;
 													const isDueDate = task.dueDate === dateStr;
-													
+
 													return (
 														<div
 															key={task.id || task.dbId}
@@ -317,10 +323,10 @@ export default function ProjectTimelines() {
 																isStartDate && isDueDate
 																	? "bg-blue-500 text-white"
 																	: isStartDate
-																	? "bg-green-500 text-white"
-																	: isDueDate
-																	? "bg-red-500 text-white"
-																	: "bg-blue-300 text-blue-900"
+																		? "bg-green-500 text-white"
+																		: isDueDate
+																			? "bg-red-500 text-white"
+																			: "bg-blue-300 text-blue-900"
 															}`}
 															title={`${task.title} - ${project?.name || "No Project"}`}
 															onClick={(e) => {
@@ -330,9 +336,7 @@ export default function ProjectTimelines() {
 															}}
 														>
 															<div className="font-medium truncate">{task.title}</div>
-															{project && (
-																<div className="text-[10px] opacity-90 truncate">{project.name}</div>
-															)}
+															{project && <div className="text-[10px] opacity-90 truncate">{project.name}</div>}
 														</div>
 													);
 												})}
@@ -391,9 +395,7 @@ export default function ProjectTimelines() {
 									<Icon icon="solar:task-square-bold-duotone" size={20} />
 									Task Details
 								</DialogTitle>
-								<DialogDescription>
-									View detailed information about the selected task
-								</DialogDescription>
+								<DialogDescription>View detailed information about the selected task</DialogDescription>
 							</DialogHeader>
 							{selectedTask && (
 								<div className="space-y-4">
@@ -418,7 +420,9 @@ export default function ProjectTimelines() {
 										<div className="space-y-2">
 											<Label className="text-sm font-semibold">Project</Label>
 											<Text className="text-sm">
-												{projects.find((p) => p.dbId === selectedTask.projectId || p.id === selectedTask.projectId?.toString())?.name || "No Project"}
+												{projects.find(
+													(p) => p.dbId === selectedTask.projectId || p.id === selectedTask.projectId?.toString(),
+												)?.name || "No Project"}
 											</Text>
 										</div>
 										<div className="space-y-2">
@@ -429,7 +433,15 @@ export default function ProjectTimelines() {
 										</div>
 										<div className="space-y-2">
 											<Label className="text-sm font-semibold">Priority</Label>
-											<Badge className={getStatusColor(selectedTask.priority === 'urgent' ? 'overdue' : selectedTask.priority === 'high' ? 'in_progress' : 'pending')}>
+											<Badge
+												className={getStatusColor(
+													selectedTask.priority === "urgent"
+														? "overdue"
+														: selectedTask.priority === "high"
+															? "in_progress"
+															: "pending",
+												)}
+											>
 												{selectedTask.priority.charAt(0).toUpperCase() + selectedTask.priority.slice(1)}
 											</Badge>
 										</div>
@@ -440,24 +452,24 @@ export default function ProjectTimelines() {
 										<div className="space-y-2">
 											<Label className="text-sm font-semibold">Start Date</Label>
 											<Text className="text-sm">
-												{selectedTask.startDate 
-													? new Date(selectedTask.startDate).toLocaleDateString('en-US', { 
-														year: 'numeric', 
-														month: 'long', 
-														day: 'numeric' 
-													})
+												{selectedTask.startDate
+													? new Date(selectedTask.startDate).toLocaleDateString("en-US", {
+															year: "numeric",
+															month: "long",
+															day: "numeric",
+														})
 													: "Not set"}
 											</Text>
 										</div>
 										<div className="space-y-2">
 											<Label className="text-sm font-semibold">Due Date</Label>
 											<Text className="text-sm">
-												{selectedTask.dueDate 
-													? new Date(selectedTask.dueDate).toLocaleDateString('en-US', { 
-														year: 'numeric', 
-														month: 'long', 
-														day: 'numeric' 
-													})
+												{selectedTask.dueDate
+													? new Date(selectedTask.dueDate).toLocaleDateString("en-US", {
+															year: "numeric",
+															month: "long",
+															day: "numeric",
+														})
 													: "Not set"}
 											</Text>
 										</div>
@@ -564,21 +576,22 @@ export default function ProjectTimelines() {
 				<CardContent className="p-4">
 					<div className="flex flex-col md:flex-row gap-4">
 						<div className="flex-1">
-							<Select 
-								value={selectedProject} 
-								onValueChange={setSelectedProject}
-								disabled={isLoadingProjects}
-							>
+							<Select value={selectedProject} onValueChange={setSelectedProject} disabled={isLoadingProjects}>
 								<SelectTrigger className="w-full md:w-64">
 									<SelectValue placeholder={isLoadingProjects ? "Loading projects..." : "Select project"} />
 								</SelectTrigger>
 								<SelectContent>
 									<SelectItem value="all">All Projects</SelectItem>
-									{projects.map((project) => (
-										<SelectItem key={project.id || project.dbId} value={project.dbId?.toString() || project.id}>
-											{project.name}
-										</SelectItem>
-									))}
+									{projects
+										.filter((project) => project.dbId || project.id)
+										.map((project) => {
+											const projectId = String(project.dbId || project.id);
+											return (
+												<SelectItem key={projectId} value={projectId}>
+													{project.name}
+												</SelectItem>
+											);
+										})}
 								</SelectContent>
 							</Select>
 						</div>
@@ -613,9 +626,10 @@ export default function ProjectTimelines() {
 						<CardTitle className="flex items-center gap-2">
 							<Icon icon="solar:chart-2-bold-duotone" size={20} />
 							Gantt Chart -{" "}
-							{selectedProject === "all" 
-								? "All Projects" 
-								: projects.find((p) => p.dbId?.toString() === selectedProject || p.id === selectedProject)?.name || "Selected Project"}
+							{selectedProject === "all"
+								? "All Projects"
+								: projects.find((p) => p.dbId?.toString() === selectedProject || p.id === selectedProject)?.name ||
+									"Selected Project"}
 						</CardTitle>
 					</CardHeader>
 					<CardContent>
@@ -624,57 +638,62 @@ export default function ProjectTimelines() {
 								<Text className="text-muted-foreground">No tasks found for the selected project</Text>
 							</div>
 						) : (
-						<div className="space-y-4">
-							{/* Timeline Header */}
-							<div className="flex items-center gap-4 mb-4">
-								<div className="w-64 font-semibold">Task</div>
-								<div className="flex-1 relative">
-									<div className="flex justify-between text-sm text-muted-foreground">
+							<div className="space-y-4">
+								{/* Timeline Header */}
+								<div className="flex items-center gap-4 mb-4">
+									<div className="w-64 font-semibold">Task</div>
+									<div className="flex-1 relative">
+										<div className="flex justify-between text-sm text-muted-foreground">
 											{getMonthLabels().map((label, idx) => (
 												<span key={idx}>{label}</span>
 											))}
 										</div>
+									</div>
+									<div className="w-32 text-center font-semibold">Progress</div>
+									<div className="w-24 text-center font-semibold">Status</div>
 								</div>
-								<div className="w-32 text-center font-semibold">Progress</div>
-								<div className="w-24 text-center font-semibold">Status</div>
-							</div>
 
-							{/* Timeline Tasks */}
+								{/* Timeline Tasks */}
 								{filteredTasks
-									.filter(task => task.startDate && task.dueDate)
+									.filter((task) => task.startDate && task.dueDate)
 									.map((task) => {
-										const project = projects.find((p) => p.dbId === task.projectId || p.id === task.projectId?.toString());
+										const project = projects.find(
+											(p) => p.dbId === task.projectId || p.id === task.projectId?.toString(),
+										);
 										const timelinePos = calculateTimelinePosition(task.startDate, task.dueDate);
 
-								return (
+										return (
 											<div key={task.id || task.dbId} className="flex items-center gap-4 py-2 border-b">
-										<div className="w-64">
+												<div className="w-64">
 													<Text className="font-medium">{task.title}</Text>
-											<Text variant="body2" className="text-muted-foreground">
-														{project?.name || "No Project"} • {task.assigneeName || task.assigneeFirstName && task.assigneeLastName ? `${task.assigneeFirstName} ${task.assigneeLastName}` : "Unassigned"}
-											</Text>
-										</div>
-										<div className="flex-1 relative h-8 bg-gray-100 rounded">
-											<div
-												className="absolute top-0 h-full bg-blue-500 rounded flex items-center justify-center text-white text-xs font-medium"
-												style={{
-													left: timelinePos.left,
-													width: timelinePos.width,
-												}}
-											>
-												{task.progress}%
-											</div>
-										</div>
-										<div className="w-32 text-center">
-											<Text className="font-medium">{task.progress}%</Text>
-										</div>
-										<div className="w-24 text-center">
+													<Text variant="body2" className="text-muted-foreground">
+														{project?.name || "No Project"} •{" "}
+														{task.assigneeName || (task.assigneeFirstName && task.assigneeLastName)
+															? `${task.assigneeFirstName} ${task.assigneeLastName}`
+															: "Unassigned"}
+													</Text>
+												</div>
+												<div className="flex-1 relative h-8 bg-gray-100 rounded">
+													<div
+														className="absolute top-0 h-full bg-blue-500 rounded flex items-center justify-center text-white text-xs font-medium"
+														style={{
+															left: timelinePos.left,
+															width: timelinePos.width,
+														}}
+													>
+														{task.progress}%
+													</div>
+												</div>
+												<div className="w-32 text-center">
+													<Text className="font-medium">{task.progress}%</Text>
+												</div>
+												<div className="w-24 text-center">
 													<Badge className={getStatusColor(task.status)}>{getStatusLabel(task.status)}</Badge>
-										</div>
-									</div>
-								);
-							})}
-						</div>
+												</div>
+											</div>
+										);
+									})}
+							</div>
 						)}
 					</CardContent>
 				</Card>
@@ -682,8 +701,8 @@ export default function ProjectTimelines() {
 
 			{/* Calendar View */}
 			{!isLoadingProjects && !isLoadingTasks && viewMode === "calendar" && (
-				<CalendarView 
-					tasks={filteredTasks} 
+				<CalendarView
+					tasks={filteredTasks}
 					projects={projects}
 					selectedProject={selectedProject}
 					getStatusColor={getStatusColor}

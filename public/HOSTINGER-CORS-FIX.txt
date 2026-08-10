@@ -1,0 +1,22 @@
+HOSTINGER FIX — CORS / login failing
+====================================
+
+The browser CORS error is caused by Hostinger CDN (hcdn) returning HTTP 403
+BEFORE your Node backend can send Access-Control-Allow-Origin headers.
+
+Do this for backend.hccafrica.com in hPanel:
+
+1. Open the website Dashboard for backend.hccafrica.com (or the Node app domain)
+2. Go to Performance → CDN → Manage
+3. Security tab → set Security Level to "Essentially Off" (or Low)
+4. If still blocked: Disable CDN for that domain
+5. Wait 2–5 minutes, hard-refresh management.hccafrica.com (Cmd+Shift+R)
+
+Also redeploy the latest backend from GitHub (CORS hardened).
+
+This frontend build calls /api on management.hccafrica.com (same origin) via
+api-proxy.php, which forwards to https://backend.hccafrica.com/api.
+If the CDN still blocks the backend, the proxy will also fail until step 1–4 is done.
+
+Upload ALL contents of this folder (including .htaccess and api-proxy.php)
+into the management.hccafrica.com document root.

@@ -15,26 +15,28 @@ import { Textarea } from "@/ui/textarea";
 import { toast } from "sonner";
 import deliverableService, { type Deliverable } from "@/api/services/deliverableService";
 import { format } from "date-fns";
+import { useConfirm } from "@/components/confirm-dialog";
 
 export default function DeliverablesPage() {
 	const navigate = useNavigate();
+	const { confirm } = useConfirm();
 	const location = useLocation();
 	const [searchTerm, setSearchTerm] = useState("");
 	const [activeTab, setActiveTab] = useState(() => {
-		if (location.pathname.includes('/reports')) return 'reports';
-		if (location.pathname.includes('/documents')) return 'documents';
-		if (location.pathname.includes('/status')) return 'status';
-		return 'all';
+		if (location.pathname.includes("/reports")) return "reports";
+		if (location.pathname.includes("/documents")) return "documents";
+		if (location.pathname.includes("/status")) return "status";
+		return "all";
 	});
 	const [deliverables, setDeliverables] = useState<Deliverable[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
-	const [deliverableStats, setDeliverableStats] = useState({ 
-		total: 0, 
-		pending: 0, 
-		approved: 0, 
-		rejected: 0, 
+	const [deliverableStats, setDeliverableStats] = useState({
+		total: 0,
+		pending: 0,
+		approved: 0,
+		rejected: 0,
 		underReview: 0,
-		revisionRequested: 0
+		revisionRequested: 0,
 	});
 	const [statusFilter, setStatusFilter] = useState<string>("all");
 	const [categoryFilter, setCategoryFilter] = useState<string>("all");
@@ -68,9 +70,9 @@ export default function DeliverablesPage() {
 			}
 
 			// Filter by category for specific tabs
-			if (activeTab === 'reports') {
-				filters.category = 'Report';
-			} else if (activeTab === 'documents') {
+			if (activeTab === "reports") {
+				filters.category = "Report";
+			} else if (activeTab === "documents") {
 				// For documents tab, show both Drawing and Document categories
 				// We'll filter in the frontend
 			}
@@ -104,11 +106,11 @@ export default function DeliverablesPage() {
 
 			if (reviewForm.comments) {
 				updateData.reviewComments = reviewForm.comments;
-				updateData.reviewDate = new Date().toISOString().split('T')[0];
+				updateData.reviewDate = new Date().toISOString().split("T")[0];
 			}
 
-			if (reviewForm.status === 'approved') {
-				updateData.approvalDate = new Date().toISOString().split('T')[0];
+			if (reviewForm.status === "approved") {
+				updateData.approvalDate = new Date().toISOString().split("T")[0];
 			}
 
 			const response = await deliverableService.updateDeliverable(deliverable.dbId || deliverable.id!, updateData);
@@ -138,13 +140,13 @@ export default function DeliverablesPage() {
 				byteNumbers[i] = byteCharacters.charCodeAt(i);
 			}
 			const byteArray = new Uint8Array(byteNumbers);
-			const blob = new Blob([byteArray], { type: deliverable.fileType || 'application/octet-stream' });
+			const blob = new Blob([byteArray], { type: deliverable.fileType || "application/octet-stream" });
 
 			// Create download link
 			const url = window.URL.createObjectURL(blob);
-			const link = document.createElement('a');
+			const link = document.createElement("a");
 			link.href = url;
-			link.download = deliverable.fileName || deliverable.title || 'deliverable';
+			link.download = deliverable.fileName || deliverable.title || "deliverable";
 			document.body.appendChild(link);
 			link.click();
 			document.body.removeChild(link);
@@ -159,7 +161,7 @@ export default function DeliverablesPage() {
 	};
 
 	const handleDeleteDeliverable = async (deliverable: Deliverable) => {
-		if (!confirm(`Are you sure you want to delete "${deliverable.title}"? This action cannot be undone.`)) {
+		if (!(await confirm(`Are you sure you want to delete "${deliverable.title}"? This action cannot be undone.`))) {
 			return;
 		}
 
@@ -168,12 +170,12 @@ export default function DeliverablesPage() {
 			const deliverableId = deliverable.id || deliverable.dbId;
 			if (deliverableId) {
 				await deliverableService.deleteDeliverable(deliverableId);
-				toast.success('Deliverable deleted successfully');
+				toast.success("Deliverable deleted successfully");
 				loadDeliverables();
 			}
 		} catch (error: any) {
-			console.error('Error deleting deliverable:', error);
-			toast.error(error.message || 'Failed to delete deliverable');
+			console.error("Error deleting deliverable:", error);
+			toast.error(error.message || "Failed to delete deliverable");
 		} finally {
 			setIsDeleting(false);
 		}
@@ -184,16 +186,17 @@ export default function DeliverablesPage() {
 
 		// Filter by search term
 		if (searchTerm) {
-			filtered = filtered.filter(d => 
-				d.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-				(d.type || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-				(d.projectName || '').toLowerCase().includes(searchTerm.toLowerCase())
+			filtered = filtered.filter(
+				(d) =>
+					d.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+					(d.type || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+					(d.projectName || "").toLowerCase().includes(searchTerm.toLowerCase()),
 			);
 		}
 
 		// Filter by category for documents tab
-		if (activeTab === 'documents') {
-			filtered = filtered.filter(d => d.category === 'Drawing' || d.category === 'Document');
+		if (activeTab === "documents") {
+			filtered = filtered.filter((d) => d.category === "Drawing" || d.category === "Document");
 		}
 
 		return filtered;
@@ -218,18 +221,23 @@ export default function DeliverablesPage() {
 	};
 
 	const getStatusLabel = (status: string) => {
-		return status.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+		return status
+			.split("_")
+			.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+			.join(" ");
 	};
 
 	const getCategoryLabel = (category: string) => {
-		return category || 'Document';
+		return category || "Document";
 	};
 
 	return (
 		<div className="space-y-6">
 			<div className="flex items-center justify-between">
 				<div>
-					<Title as="h1" className="text-3xl font-bold">Deliverables Management</Title>
+					<Title as="h1" className="text-3xl font-bold">
+						Deliverables Management
+					</Title>
 					<Text className="text-muted-foreground mt-1">
 						Manage reports, drawings, technical documents, and submission status
 					</Text>
@@ -276,9 +284,7 @@ export default function DeliverablesPage() {
 						<Icon icon="solar:check-circle-bold-duotone" size={20} className="text-green-600" />
 					</CardHeader>
 					<CardContent>
-						<div className="text-2xl font-bold text-green-600">
-							{deliverableStats.approved}
-						</div>
+						<div className="text-2xl font-bold text-green-600">{deliverableStats.approved}</div>
 						<Text variant="body2" className="text-muted-foreground">
 							Completed
 						</Text>
@@ -291,9 +297,7 @@ export default function DeliverablesPage() {
 						<Icon icon="solar:close-circle-bold-duotone" size={20} className="text-red-600" />
 					</CardHeader>
 					<CardContent>
-						<div className="text-2xl font-bold text-red-600">
-							{deliverableStats.rejected}
-						</div>
+						<div className="text-2xl font-bold text-red-600">{deliverableStats.rejected}</div>
 						<Text variant="body2" className="text-muted-foreground">
 							Needs revision
 						</Text>
@@ -346,8 +350,13 @@ export default function DeliverablesPage() {
 					<Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
 						<TabsList className="grid w-full grid-cols-4">
 							<TabsTrigger value="all">All Deliverables ({deliverableStats.total})</TabsTrigger>
-							<TabsTrigger value="reports">Reports ({deliverables.filter(d => d.category === 'Report').length})</TabsTrigger>
-							<TabsTrigger value="documents">Drawings & Documents ({deliverables.filter(d => d.category === 'Drawing' || d.category === 'Document').length})</TabsTrigger>
+							<TabsTrigger value="reports">
+								Reports ({deliverables.filter((d) => d.category === "Report").length})
+							</TabsTrigger>
+							<TabsTrigger value="documents">
+								Drawings & Documents (
+								{deliverables.filter((d) => d.category === "Drawing" || d.category === "Document").length})
+							</TabsTrigger>
 							<TabsTrigger value="status">Submission Status</TabsTrigger>
 						</TabsList>
 
@@ -396,34 +405,36 @@ export default function DeliverablesPage() {
 														</div>
 													</TableCell>
 													<TableCell>
-														<Badge variant="secondary">{getCategoryLabel(deliverable.category || 'Document')}</Badge>
+														<Badge variant="secondary">{getCategoryLabel(deliverable.category || "Document")}</Badge>
 													</TableCell>
 													<TableCell>
 														<Text>{deliverable.submittedByName || "N/A"}</Text>
 													</TableCell>
 													<TableCell>
-														{deliverable.submissionDate ? format(new Date(deliverable.submissionDate), 'MMM dd, yyyy') : 'N/A'}
+														{deliverable.submissionDate
+															? format(new Date(deliverable.submissionDate), "MMM dd, yyyy")
+															: "N/A"}
 													</TableCell>
 													<TableCell>
 														<Text>{deliverable.fileSize || "N/A"}</Text>
 													</TableCell>
 													<TableCell>
-														<Badge className={getStatusColor(deliverable.status || 'draft')}>
-															{getStatusLabel(deliverable.status || 'draft')}
+														<Badge className={getStatusColor(deliverable.status || "draft")}>
+															{getStatusLabel(deliverable.status || "draft")}
 														</Badge>
 													</TableCell>
 													<TableCell>
 														<div className="flex items-center gap-2">
-															<Button 
-																variant="ghost" 
+															<Button
+																variant="ghost"
 																size="sm"
 																onClick={() => setShowViewDialog(deliverable)}
 																title="View Details"
 															>
 																<Icon icon="solar:eye-bold-duotone" size={16} />
 															</Button>
-															<Button 
-																variant="ghost" 
+															<Button
+																variant="ghost"
 																size="sm"
 																onClick={() => handleUpdateDeliverable(deliverable)}
 																title="Update"
@@ -431,8 +442,8 @@ export default function DeliverablesPage() {
 																<Icon icon="solar:pen-bold-duotone" size={16} />
 															</Button>
 															{deliverable.fileData && (
-																<Button 
-																	variant="ghost" 
+																<Button
+																	variant="ghost"
 																	size="sm"
 																	onClick={() => handleDownload(deliverable)}
 																	title="Download"
@@ -440,9 +451,9 @@ export default function DeliverablesPage() {
 																	<Icon icon="solar:download-bold-duotone" size={16} />
 																</Button>
 															)}
-															{(deliverable.status === 'pending_review' || deliverable.status === 'under_review') && (
-																<Button 
-																	variant="ghost" 
+															{(deliverable.status === "pending_review" || deliverable.status === "under_review") && (
+																<Button
+																	variant="ghost"
 																	size="sm"
 																	onClick={() => {
 																		setShowReviewDialog(deliverable);
@@ -453,16 +464,18 @@ export default function DeliverablesPage() {
 																	<Icon icon="solar:check-read-bold-duotone" size={16} />
 																</Button>
 															)}
-															<Button 
-																variant="ghost" 
+															<Button
+																variant="ghost"
 																size="sm"
 																onClick={() => handleDeleteDeliverable(deliverable)}
 																title="Delete"
 																className="text-destructive hover:text-destructive"
 																disabled={isDeleting}
 															>
-																<Icon 
-																	icon={isDeleting ? "solar:refresh-bold-duotone" : "solar:trash-bin-trash-bold-duotone"} 
+																<Icon
+																	icon={
+																		isDeleting ? "solar:refresh-bold-duotone" : "solar:trash-bin-trash-bold-duotone"
+																	}
 																	size={16}
 																	className={isDeleting ? "animate-spin" : ""}
 																/>
@@ -481,18 +494,19 @@ export default function DeliverablesPage() {
 			</Card>
 
 			{/* View Deliverable Dialog */}
-			<Dialog open={showViewDialog !== null} onOpenChange={(open) => {
-				if (!open) setShowViewDialog(null);
-			}}>
+			<Dialog
+				open={showViewDialog !== null}
+				onOpenChange={(open) => {
+					if (!open) setShowViewDialog(null);
+				}}
+			>
 				<DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
 					<DialogHeader>
 						<DialogTitle className="flex items-center gap-2">
 							<Icon icon="solar:document-text-bold-duotone" size={20} />
 							Deliverable Details
 						</DialogTitle>
-						<DialogDescription>
-							View deliverable information and details
-						</DialogDescription>
+						<DialogDescription>View deliverable information and details</DialogDescription>
 					</DialogHeader>
 					{showViewDialog && (
 						<div className="space-y-4 py-4">
@@ -503,8 +517,8 @@ export default function DeliverablesPage() {
 								</div>
 								<div>
 									<Label>Status</Label>
-									<Badge className={getStatusColor(showViewDialog.status || 'draft')}>
-										{getStatusLabel(showViewDialog.status || 'draft')}
+									<Badge className={getStatusColor(showViewDialog.status || "draft")}>
+										{getStatusLabel(showViewDialog.status || "draft")}
 									</Badge>
 								</div>
 								<div>
@@ -513,7 +527,7 @@ export default function DeliverablesPage() {
 								</div>
 								<div>
 									<Label>Category</Label>
-									<Text>{getCategoryLabel(showViewDialog.category || 'Document')}</Text>
+									<Text>{getCategoryLabel(showViewDialog.category || "Document")}</Text>
 								</div>
 								<div>
 									<Label>Type</Label>
@@ -529,7 +543,11 @@ export default function DeliverablesPage() {
 								</div>
 								<div>
 									<Label>Submission Date</Label>
-									<Text>{showViewDialog.submissionDate ? format(new Date(showViewDialog.submissionDate), 'MMM dd, yyyy') : 'N/A'}</Text>
+									<Text>
+										{showViewDialog.submissionDate
+											? format(new Date(showViewDialog.submissionDate), "MMM dd, yyyy")
+											: "N/A"}
+									</Text>
 								</div>
 								{showViewDialog.reviewedByName && (
 									<div>
@@ -540,7 +558,7 @@ export default function DeliverablesPage() {
 								{showViewDialog.reviewDate && (
 									<div>
 										<Label>Review Date</Label>
-										<Text>{format(new Date(showViewDialog.reviewDate), 'MMM dd, yyyy')}</Text>
+										<Text>{format(new Date(showViewDialog.reviewDate), "MMM dd, yyyy")}</Text>
 									</div>
 								)}
 							</div>
@@ -564,7 +582,7 @@ export default function DeliverablesPage() {
 								<div>
 									<Button onClick={() => handleDownload(showViewDialog!)}>
 										<Icon icon="solar:download-bold-duotone" size={16} className="mr-2" />
-										Download File ({showViewDialog.fileSize || 'N/A'})
+										Download File ({showViewDialog.fileSize || "N/A"})
 									</Button>
 								</div>
 							)}
@@ -574,27 +592,28 @@ export default function DeliverablesPage() {
 			</Dialog>
 
 			{/* Review Deliverable Dialog */}
-			<Dialog open={showReviewDialog !== null} onOpenChange={(open) => {
-				if (!open) {
-					setShowReviewDialog(null);
-					setReviewForm({ status: "", comments: "" });
-				}
-			}}>
+			<Dialog
+				open={showReviewDialog !== null}
+				onOpenChange={(open) => {
+					if (!open) {
+						setShowReviewDialog(null);
+						setReviewForm({ status: "", comments: "" });
+					}
+				}}
+			>
 				<DialogContent className="max-w-md">
 					<DialogHeader>
 						<DialogTitle className="flex items-center gap-2">
 							<Icon icon="solar:check-read-bold-duotone" size={20} />
 							Review Deliverable
 						</DialogTitle>
-						<DialogDescription>
-							Review and approve or reject this deliverable
-						</DialogDescription>
+						<DialogDescription>Review and approve or reject this deliverable</DialogDescription>
 					</DialogHeader>
 					<div className="space-y-4 py-4">
 						<div>
 							<Label htmlFor="reviewStatus">Review Status *</Label>
-							<Select 
-								value={reviewForm.status} 
+							<Select
+								value={reviewForm.status}
 								onValueChange={(value) => setReviewForm({ ...reviewForm, status: value })}
 							>
 								<SelectTrigger id="reviewStatus">

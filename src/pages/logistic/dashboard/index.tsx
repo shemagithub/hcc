@@ -6,7 +6,7 @@ import { Text } from "@/ui/typography";
 import { useStaffInfo } from "@/store/staffStore";
 import { useCurrentUserDepartment } from "@/hooks/use-current-user-department";
 import { useNavigate } from "react-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Progress } from "@/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ui/table";
 import { ScrollArea } from "@/ui/scroll-area";
@@ -20,32 +20,83 @@ import {
 	GaugeChart,
 	ProgressBarsChart,
 } from "@/components/dashboard-charts";
+import { useDashboardRefresh } from "@/hooks/use-dashboard-refresh";
+import { portalPath, usePortalBasePath } from "@/hooks/use-portal-base-path";
 
 // Mock data - will be replaced with API calls
 const mockFuelLogs = [
-	{ id: 1, vehicle: "Truck-001", amount: 45, cost: 67.50, date: "2024-02-14", project: "Highway Construction" },
-	{ id: 2, vehicle: "Van-002", amount: 32, cost: 48.00, date: "2024-02-13", project: "Bridge Renovation" },
-	{ id: 3, vehicle: "Truck-003", amount: 55, cost: 82.50, date: "2024-02-12", project: "Road Maintenance" },
-	{ id: 4, vehicle: "Van-004", amount: 28, cost: 42.00, date: "2024-02-11", project: "Infrastructure Dev" },
-	{ id: 5, vehicle: "Truck-001", amount: 38, cost: 57.00, date: "2024-02-10", project: "Highway Construction" },
+	{ id: 1, vehicle: "Truck-001", amount: 45, cost: 67.5, date: "2024-02-14", project: "Highway Construction" },
+	{ id: 2, vehicle: "Van-002", amount: 32, cost: 48.0, date: "2024-02-13", project: "Bridge Renovation" },
+	{ id: 3, vehicle: "Truck-003", amount: 55, cost: 82.5, date: "2024-02-12", project: "Road Maintenance" },
+	{ id: 4, vehicle: "Van-004", amount: 28, cost: 42.0, date: "2024-02-11", project: "Infrastructure Dev" },
+	{ id: 5, vehicle: "Truck-001", amount: 38, cost: 57.0, date: "2024-02-10", project: "Highway Construction" },
 ];
 
 const mockActiveTrips = [
-	{ id: 1, driver: "Mike Johnson", vehicle: "Truck-001", project: "Highway Construction", status: "In Progress", location: "Site A → Depot B", estimatedTime: "2h 15m" },
-	{ id: 2, driver: "Alex Rodriguez", vehicle: "Van-002", project: "Bridge Renovation", status: "In Progress", location: "Office → Client", estimatedTime: "1h 30m" },
-	{ id: 3, driver: "Tom Wilson", vehicle: "Truck-003", project: "Road Maintenance", status: "Pending", location: "Yard → Site C", estimatedTime: "2h 45m" },
+	{
+		id: 1,
+		driver: "Mike Johnson",
+		vehicle: "Truck-001",
+		project: "Highway Construction",
+		status: "In Progress",
+		location: "Site A → Depot B",
+		estimatedTime: "2h 15m",
+	},
+	{
+		id: 2,
+		driver: "Alex Rodriguez",
+		vehicle: "Van-002",
+		project: "Bridge Renovation",
+		status: "In Progress",
+		location: "Office → Client",
+		estimatedTime: "1h 30m",
+	},
+	{
+		id: 3,
+		driver: "Tom Wilson",
+		vehicle: "Truck-003",
+		project: "Road Maintenance",
+		status: "Pending",
+		location: "Yard → Site C",
+		estimatedTime: "2h 45m",
+	},
 ];
 
 const mockMessengerContacts = [
-	{ id: 1, name: "John Smith", role: "Project Manager", unread: 2, lastMessage: "Need vehicle for site visit", time: "5m ago", online: true },
-	{ id: 2, name: "Mike Johnson", role: "Driver", unread: 0, lastMessage: "Trip completed successfully", time: "15m ago", online: false },
-	{ id: 3, name: "Sarah Wilson", role: "Admin", unread: 1, lastMessage: "Fuel report ready", time: "1h ago", online: true },
+	{
+		id: 1,
+		name: "John Smith",
+		role: "Project Manager",
+		unread: 2,
+		lastMessage: "Need vehicle for site visit",
+		time: "5m ago",
+		online: true,
+	},
+	{
+		id: 2,
+		name: "Mike Johnson",
+		role: "Driver",
+		unread: 0,
+		lastMessage: "Trip completed successfully",
+		time: "15m ago",
+		online: false,
+	},
+	{
+		id: 3,
+		name: "Sarah Wilson",
+		role: "Admin",
+		unread: 1,
+		lastMessage: "Fuel report ready",
+		time: "1h ago",
+		online: true,
+	},
 ];
 
 export default function LogisticDashboard() {
 	const staff = useStaffInfo();
 	const { departmentId, departmentName, departmentCode, hasDepartment } = useCurrentUserDepartment();
 	const navigate = useNavigate();
+	const portalBase = usePortalBasePath();
 	const [vehicles, setVehicles] = useState<any[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [staffInfo, setStaffInfo] = useState<any>(staff);
@@ -54,23 +105,22 @@ export default function LogisticDashboard() {
 		// Verify staff info is loaded
 		if (!staff || Object.keys(staff).length === 0) {
 			// Try to load from localStorage
-			const storedStaffInfo = localStorage.getItem('staffInfo');
+			const storedStaffInfo = localStorage.getItem("staffInfo");
 			if (storedStaffInfo) {
 				try {
 					const parsed = JSON.parse(storedStaffInfo);
-					console.log('Loaded staff info from localStorage:', parsed);
+					console.log("Loaded staff info from localStorage:", parsed);
 					setStaffInfo(parsed);
 				} catch (e) {
-					console.error('Error parsing staff info:', e);
+					console.error("Error parsing staff info:", e);
 				}
 			}
 		} else {
 			setStaffInfo(staff);
 		}
-		loadVehicleData();
 	}, [staff]);
 
-	const loadVehicleData = async () => {
+	const loadVehicleData = useCallback(async () => {
 		try {
 			const response = await vehicleService.getVehicles();
 			// Ensure we always have an array
@@ -95,27 +145,33 @@ export default function LogisticDashboard() {
 		} finally {
 			setIsLoading(false);
 		}
-	};
+	}, []);
+
+	useDashboardRefresh(loadVehicleData);
 
 	// Calculate KPIs from data - ensure vehicles is always an array
 	const vehiclesArray = Array.isArray(vehicles) ? vehicles : [];
 	const totalVehicles = vehiclesArray.length || 24;
-	const activeVehicles = vehiclesArray.filter(v => v.status === 'active' || v.status === 'in_use').length || 18;
-	const availableVehicles = vehiclesArray.filter(v => v.status === 'available').length || 6;
-	const maintenanceVehicles = vehiclesArray.filter(v => v.status === 'maintenance').length || 4;
-	
-	const todayFuelUsed = mockFuelLogs.filter(log => log.date === new Date().toISOString().split('T')[0])
-		.reduce((sum, log) => sum + log.amount, 0) || 245.5;
+	const activeVehicles = vehiclesArray.filter((v) => v.status === "active" || v.status === "in_use").length || 18;
+	const availableVehicles = vehiclesArray.filter((v) => v.status === "available").length || 6;
+	const maintenanceVehicles = vehiclesArray.filter((v) => v.status === "maintenance").length || 4;
+
+	const todayFuelUsed =
+		mockFuelLogs
+			.filter((log) => log.date === new Date().toISOString().split("T")[0])
+			.reduce((sum, log) => sum + log.amount, 0) || 245.5;
 	const monthFuelUsed = mockFuelLogs.reduce((sum, log) => sum + log.amount, 0) || 6540.8;
-	const todayFuelCost = mockFuelLogs.filter(log => log.date === new Date().toISOString().split('T')[0])
-		.reduce((sum, log) => sum + log.cost, 0) || 367.50;
+	const todayFuelCost =
+		mockFuelLogs
+			.filter((log) => log.date === new Date().toISOString().split("T")[0])
+			.reduce((sum, log) => sum + log.cost, 0) || 367.5;
 	const plannedFuelCost = 125000;
 	const actualFuelCost = 138750;
 	const fuelVariance = actualFuelCost - plannedFuelCost;
 	const fuelVariancePercent = ((fuelVariance / plannedFuelCost) * 100).toFixed(1);
-	
+
 	const tripsCompleted = 485;
-	const tripsOngoing = mockActiveTrips.filter(t => t.status === 'In Progress').length || 3;
+	const tripsOngoing = mockActiveTrips.filter((t) => t.status === "In Progress").length || 3;
 	const maintenanceDue = 5;
 
 	return (
@@ -125,7 +181,8 @@ export default function LogisticDashboard() {
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Logistics Dashboard</h1>
 					<Text className="text-gray-600 mt-1">
-						Welcome back, {staffInfo?.firstName || staff?.firstName || 'User'} {staffInfo?.lastName || staff?.lastName || ''} • Real-time operational overview
+						Welcome back, {staffInfo?.firstName || staff?.firstName || "User"}{" "}
+						{staffInfo?.lastName || staff?.lastName || ""} • Real-time operational overview
 					</Text>
 				</div>
 				<div className="flex items-center gap-3">
@@ -136,7 +193,7 @@ export default function LogisticDashboard() {
 					{hasDepartment && departmentName && (
 						<Badge variant="outline" className="bg-blue-50 text-blue-800">
 							<Icon icon="solar:buildings-bold-duotone" size={16} className="mr-1" />
-							{departmentName} {departmentCode ? `(${departmentCode})` : ''}
+							{departmentName} {departmentCode ? `(${departmentCode})` : ""}
 						</Badge>
 					)}
 					{!hasDepartment && (
@@ -145,7 +202,7 @@ export default function LogisticDashboard() {
 							No Department Assigned
 						</Badge>
 					)}
-					<Button variant="outline" onClick={() => navigate("/collaboration/messenger")}>
+					<Button variant="outline" onClick={() => navigate(portalPath(portalBase, "/collaboration/messenger"))}>
 						<Icon icon="solar:chat-round-dots-bold-duotone" size={16} className="mr-2" />
 						Messenger
 					</Button>
@@ -188,7 +245,8 @@ export default function LogisticDashboard() {
 					<CardContent>
 						<div className="text-2xl font-bold text-green-600">${(actualFuelCost / 1000).toFixed(1)}K</div>
 						<Text variant="body2" className={fuelVariance > 0 ? "text-red-600" : "text-green-600"}>
-							{fuelVariance > 0 ? '+' : ''}{fuelVariancePercent}% vs planned
+							{fuelVariance > 0 ? "+" : ""}
+							{fuelVariancePercent}% vs planned
 						</Text>
 					</CardContent>
 				</Card>
@@ -285,9 +343,7 @@ export default function LogisticDashboard() {
 						{ date: "Week 3", value: monthFuelUsed * 0.6 },
 						{ date: "Week 4", value: monthFuelUsed * 0.8 },
 					]}
-					predictedData={[
-						{ date: "Week 5", value: monthFuelUsed },
-					]}
+					predictedData={[{ date: "Week 5", value: monthFuelUsed }]}
 					historicalLabel="Actual"
 					predictedLabel="Forecast"
 					predictedValue={monthFuelUsed}
@@ -347,9 +403,7 @@ export default function LogisticDashboard() {
 								{mockActiveTrips.map((trip) => (
 									<div key={trip.id} className="flex items-center justify-between p-3 rounded-lg border">
 										<div className="flex items-center gap-3 flex-1">
-											<Badge variant={trip.status === 'In Progress' ? 'default' : 'secondary'}>
-												{trip.status}
-											</Badge>
+											<Badge variant={trip.status === "In Progress" ? "default" : "secondary"}>{trip.status}</Badge>
 											<div className="flex-1">
 												<Text className="font-medium">{trip.driver}</Text>
 												<Text variant="body2" className="text-muted-foreground">
@@ -375,7 +429,7 @@ export default function LogisticDashboard() {
 									<Icon icon="solar:fuel-bold-duotone" size={20} />
 									Fuel Monitoring
 								</CardTitle>
-								<Button variant="outline" size="sm" onClick={() => navigate("/transport/fuel")}>
+								<Button variant="outline" size="sm" onClick={() => navigate(portalPath(portalBase, "/fuel"))}>
 									View All
 								</Button>
 							</div>
@@ -383,14 +437,22 @@ export default function LogisticDashboard() {
 						<CardContent>
 							<div className="grid grid-cols-2 gap-4 mb-4">
 								<div className="p-3 rounded-lg bg-blue-50">
-									<Text variant="body2" className="text-muted-foreground">Fuel Efficiency</Text>
+									<Text variant="body2" className="text-muted-foreground">
+										Fuel Efficiency
+									</Text>
 									<Text className="text-lg font-bold">12.5 Km/L</Text>
-									<Text variant="body2" className="text-green-600">+2.3% vs avg</Text>
+									<Text variant="body2" className="text-green-600">
+										+2.3% vs avg
+									</Text>
 								</div>
 								<div className="p-3 rounded-lg bg-orange-50">
-									<Text variant="body2" className="text-muted-foreground">Abnormal Consumption</Text>
+									<Text variant="body2" className="text-muted-foreground">
+										Abnormal Consumption
+									</Text>
 									<Text className="text-lg font-bold text-red-600">2 Vehicles</Text>
-									<Text variant="body2" className="text-red-600">Needs attention</Text>
+									<Text variant="body2" className="text-red-600">
+										Needs attention
+									</Text>
 								</div>
 							</div>
 							<div className="space-y-2">
@@ -400,11 +462,15 @@ export default function LogisticDashboard() {
 										<div key={log.id} className="flex items-center justify-between p-2 border-b">
 											<div>
 												<Text className="text-sm font-medium">{log.vehicle}</Text>
-												<Text variant="body2" className="text-muted-foreground">{log.project}</Text>
+												<Text variant="body2" className="text-muted-foreground">
+													{log.project}
+												</Text>
 											</div>
 											<div className="text-right">
 												<Text className="text-sm font-medium">{log.amount}L</Text>
-												<Text variant="body2" className="text-muted-foreground">${log.cost}</Text>
+												<Text variant="body2" className="text-muted-foreground">
+													${log.cost}
+												</Text>
 											</div>
 										</div>
 									))}
@@ -498,35 +564,31 @@ export default function LogisticDashboard() {
 							</CardTitle>
 						</CardHeader>
 						<CardContent className="space-y-2">
-							<Button 
-								className="w-full justify-start" 
+							<Button
+								className="w-full justify-start"
 								variant="outline"
 								onClick={() => navigate("/logistic/trips/planning")}
 							>
 								<Icon icon="solar:map-point-add-bold-duotone" size={18} className="mr-2" />
 								Add Trip
 							</Button>
-							<Button 
-								className="w-full justify-start" 
+							<Button
+								className="w-full justify-start"
 								variant="outline"
-								onClick={() => navigate("/transport/fuel")}
+								onClick={() => navigate(portalPath(portalBase, "/fuel"))}
 							>
 								<Icon icon="solar:fuel-bold-duotone" size={18} className="mr-2" />
 								Add Fuel Log
 							</Button>
-							<Button 
-								className="w-full justify-start" 
+							<Button
+								className="w-full justify-start"
 								variant="outline"
 								onClick={() => navigate("/logistic/maintenance/upcoming")}
 							>
 								<Icon icon="solar:wrench-bold-duotone" size={18} className="mr-2" />
 								Schedule Maintenance
 							</Button>
-							<Button 
-								className="w-full justify-start" 
-								variant="outline"
-								onClick={() => navigate("/logistic/reports")}
-							>
+							<Button className="w-full justify-start" variant="outline" onClick={() => navigate("/logistic/reports")}>
 								<Icon icon="solar:document-text-bold-duotone" size={18} className="mr-2" />
 								Generate Transport Report
 							</Button>
@@ -541,10 +603,10 @@ export default function LogisticDashboard() {
 									<Icon icon="solar:chat-round-dots-bold-duotone" size={20} />
 									Messenger
 								</CardTitle>
-								<Button 
-									variant="ghost" 
+								<Button
+									variant="ghost"
 									size="sm"
-									onClick={() => navigate("/collaboration/messenger")}
+									onClick={() => navigate(portalPath(portalBase, "/collaboration/messenger"))}
 								>
 									View All
 								</Button>
@@ -554,14 +616,19 @@ export default function LogisticDashboard() {
 							<ScrollArea className="h-64">
 								<div className="space-y-2">
 									{mockMessengerContacts.map((contact) => (
-										<div 
+										<div
 											key={contact.id}
 											className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 cursor-pointer"
-											onClick={() => navigate("/collaboration/messenger")}
+											onClick={() => navigate(portalPath(portalBase, "/collaboration/messenger"))}
 										>
 											<div className="relative">
 												<Avatar className="h-10 w-10">
-													<AvatarFallback>{contact.name.split(' ').map(n => n[0]).join('')}</AvatarFallback>
+													<AvatarFallback>
+														{contact.name
+															.split(" ")
+															.map((n) => n[0])
+															.join("")}
+													</AvatarFallback>
 												</Avatar>
 												{contact.online && (
 													<div className="absolute bottom-0 right-0 h-3 w-3 bg-green-500 rounded-full border-2 border-white" />
@@ -571,7 +638,9 @@ export default function LogisticDashboard() {
 												<div className="flex items-center justify-between">
 													<Text className="text-sm font-medium truncate">{contact.name}</Text>
 													{contact.unread > 0 && (
-														<Badge variant="destructive" className="ml-2">{contact.unread}</Badge>
+														<Badge variant="destructive" className="ml-2">
+															{contact.unread}
+														</Badge>
 													)}
 												</div>
 												<Text variant="body2" className="text-muted-foreground truncate">
@@ -585,10 +654,10 @@ export default function LogisticDashboard() {
 									))}
 								</div>
 							</ScrollArea>
-							<Button 
-								className="w-full mt-3" 
+							<Button
+								className="w-full mt-3"
 								variant="outline"
-								onClick={() => navigate("/collaboration/messenger")}
+								onClick={() => navigate(portalPath(portalBase, "/collaboration/messenger"))}
 							>
 								<Icon icon="solar:chat-round-dots-bold-duotone" size={18} className="mr-2" />
 								Open Messenger

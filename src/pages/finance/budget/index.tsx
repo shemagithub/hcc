@@ -7,7 +7,7 @@ import { Icon } from "@/components/icon";
 import { Text } from "@/ui/typography";
 import { toast } from "sonner";
 import budgetService from "@/api/services/budgetService";
-import projectService from "@/api/services/projectService";
+import financeService from "@/api/services/financeService";
 import { useCurrencyFormat } from "@/hooks/use-currency-format";
 
 export default function BudgetOverviewPage() {
@@ -29,30 +29,21 @@ export default function BudgetOverviewPage() {
 	const loadBudgets = async () => {
 		try {
 			setIsLoading(true);
-			const budgetResponse = await budgetService.getBudgets();
+			const [budgetResponse, financeResponse] = await Promise.all([
+				budgetService.getBudgets(),
+				financeService.getDashboard(),
+			]);
 			const budgetsData = budgetResponse?.data || [];
 			setBudgets(budgetsData);
 
-			// Calculate stats
-			const totalBudget = budgetResponse?.stats?.totalBudget || 0;
-			const totalApproved = budgetResponse?.stats?.totalApproved || 0;
-
-			// Get projects to calculate spent amounts
-			const projectsResponse = await projectService.getProjects();
-			const projects = projectsResponse?.data || [];
-
-			// Calculate utilized (from projects spent)
-			const totalUtilized = projects.reduce((sum: number, p: any) => sum + (p.spent || 0), 0);
+			const financeStats = financeResponse.data.stats;
+			const totalBudget = financeStats.totalBudget || budgetResponse?.stats?.totalBudget || 0;
+			const totalUtilized = financeStats.totalExpenses || 0;
 			const totalRemaining = totalBudget - totalUtilized;
 
-			// Count budgets at risk (utilization > 80%)
-			const atRisk = budgetsData.filter((budget) => {
-				const project = projects.find((p: any) => p.dbId === budget.projectId || p.id === budget.projectId);
-				if (!project) return false;
-				const utilized = project.spent || 0;
-				const budgetAmount = budget.revisedBudget || budget.approvedBudget;
-				return budgetAmount > 0 && (utilized / budgetAmount) * 100 > 80;
-			}).length;
+			const atRisk = (financeResponse.data.projects || []).filter(
+				(project) => project.budget > 0 && project.spentPercent > 80,
+			).length;
 
 			setStats({
 				totalBudget,
@@ -77,9 +68,7 @@ export default function BudgetOverviewPage() {
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Budget Management</h1>
-					<Text className="text-gray-600 mt-1">
-						Overview of project and department budgets
-					</Text>
+					<Text className="text-gray-600 mt-1">Overview of project and department budgets</Text>
 				</div>
 				<Button onClick={() => navigate("/finance/budget/projects")}>
 					<Icon icon="solar:wallet-money-bold-duotone" size={18} className="mr-2" />
@@ -98,7 +87,9 @@ export default function BudgetOverviewPage() {
 						<div className="text-2xl font-bold text-green-600">
 							{isLoading ? "..." : formatCurrency(stats.totalBudget)}
 						</div>
-						<Text variant="body2" className="text-green-600">Allocated</Text>
+						<Text variant="body2" className="text-green-600">
+							Allocated
+						</Text>
 					</CardContent>
 				</Card>
 
@@ -126,7 +117,9 @@ export default function BudgetOverviewPage() {
 						<div className="text-2xl font-bold text-purple-600">
 							{isLoading ? "..." : formatCurrency(stats.totalRemaining)}
 						</div>
-						<Text variant="body2" className="text-purple-600">Available</Text>
+						<Text variant="body2" className="text-purple-600">
+							Available
+						</Text>
 					</CardContent>
 				</Card>
 
@@ -136,10 +129,10 @@ export default function BudgetOverviewPage() {
 						<Icon icon="solar:exclamation-circle-bold-duotone" size={20} className="text-orange-600" />
 					</CardHeader>
 					<CardContent>
-						<div className="text-2xl font-bold text-orange-600">
-							{isLoading ? "..." : stats.atRisk}
-						</div>
-						<Text variant="body2" className="text-orange-600">Budgets near limits</Text>
+						<div className="text-2xl font-bold text-orange-600">{isLoading ? "..." : stats.atRisk}</div>
+						<Text variant="body2" className="text-orange-600">
+							Budgets near limits
+						</Text>
 					</CardContent>
 				</Card>
 			</div>
@@ -152,33 +145,34 @@ export default function BudgetOverviewPage() {
 						Quick Access
 					</CardTitle>
 				</CardHeader>
-				<CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
-					<Button 
-						variant="outline" 
-						className="justify-start"
-						onClick={() => navigate("/finance/budget/projects")}
-					>
+				<CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+					<Button variant="outline" className="justify-start" onClick={() => navigate("/finance/budget/projects")}>
 						<Icon icon="solar:folder-open-bold-duotone" size={18} className="mr-2" />
 						Project Budgets
-						<Badge variant="secondary" className="ml-auto">View</Badge>
+						<Badge variant="secondary" className="ml-auto">
+							View
+						</Badge>
 					</Button>
-					<Button 
-						variant="outline" 
-						className="justify-start"
-						onClick={() => navigate("/finance/budget/departments")}
-					>
+					<Button variant="outline" className="justify-start" onClick={() => navigate("/finance/budget/departments")}>
 						<Icon icon="solar:buildings-bold-duotone" size={18} className="mr-2" />
 						Department Budgets
-						<Badge variant="secondary" className="ml-auto">View</Badge>
+						<Badge variant="secondary" className="ml-auto">
+							View
+						</Badge>
 					</Button>
-					<Button 
-						variant="outline" 
-						className="justify-start"
-						onClick={() => navigate("/finance/budget/analysis")}
-					>
+					<Button variant="outline" className="justify-start" onClick={() => navigate("/finance/budget/analysis")}>
 						<Icon icon="solar:chart-2-bold-duotone" size={18} className="mr-2" />
 						Budget Analysis
-						<Badge variant="secondary" className="ml-auto">View</Badge>
+						<Badge variant="secondary" className="ml-auto">
+							View
+						</Badge>
+					</Button>
+					<Button variant="outline" className="justify-start" onClick={() => navigate("/finance/budget/profit-loss")}>
+						<Icon icon="solar:graph-up-bold-duotone" size={18} className="mr-2" />
+						Profit/Loss Reports
+						<Badge variant="secondary" className="ml-auto">
+							View
+						</Badge>
 					</Button>
 				</CardContent>
 			</Card>

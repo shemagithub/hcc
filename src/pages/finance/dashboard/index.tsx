@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router";
 import { Card, CardContent, CardHeader, CardTitle } from "@/ui/card";
 import { Badge } from "@/ui/badge";
@@ -10,14 +10,22 @@ import { useCurrentUserDepartment } from "@/hooks/use-current-user-department";
 import { useCurrencyFormat } from "@/hooks/use-currency-format";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ui/table";
 import { ScrollArea } from "@/ui/scroll-area";
+import { Progress } from "@/ui/progress";
 import { toast } from "sonner";
-import invoiceService, { type Invoice } from "@/api/services/invoiceService";
-import expenseService, { type Expense } from "@/api/services/expenseService";
+import financeService, { type FinanceDashboardData } from "@/api/services/financeService";
+import {
+	ActionRequiredPanel,
+	MvpKpiCard,
+	MvpQuickActions,
+	MvpSectionHeader,
+	SystemHealthHero,
+	type ActionRequiredItem,
+} from "@/components/dashboard/MvpDashboardSections";
 import {
 	CostDonutChart,
 	ComparisonBarChart,
-	UsageAreaChart,
 	HorizontalBarChart,
+	UsageAreaChart,
 	GaugeChart,
 	ProgressBarsChart,
 } from "@/components/dashboard-charts";
@@ -28,123 +36,57 @@ export default function FinanceDashboard() {
 	const navigate = useNavigate();
 	const { formatCurrency } = useCurrencyFormat();
 	const [isLoading, setIsLoading] = useState(true);
-	const [invoices, setInvoices] = useState<Invoice[]>([]);
-	const [expenses, setExpenses] = useState<Expense[]>([]);
-	const [stats, setStats] = useState({
-		totalRevenue: 0,
-		totalExpenses: 0,
-		netProfit: 0,
-		pendingPayments: 0,
-		totalInvoices: 0,
-		paidInvoices: 0,
-		pendingInvoices: 0,
-		overdueInvoices: 0,
-		totalExpenseAmount: 0,
-		pendingExpenses: 0,
-	});
+	const [dashboard, setDashboard] = useState<FinanceDashboardData | null>(null);
 
 	useEffect(() => {
-		loadDashboardData();
-	}, [departmentId, departmentName]);
+		void loadDashboardData();
+	}, [departmentId]);
 
 	const loadDashboardData = async () => {
 		try {
 			setIsLoading(true);
-			
-			// Build query params with department filtering
-			const invoiceParams: any = { limit: 100 };
-			const expenseParams: any = { limit: 100 };
-			
-			// Add department filtering if user has a department assigned
-			if (hasDepartment && departmentId) {
-				invoiceParams.departmentId = departmentId;
-				expenseParams.departmentId = departmentId;
-			} else if (hasDepartment && departmentName) {
-				invoiceParams.departmentName = departmentName;
-				expenseParams.departmentName = departmentName;
-			}
-			
-			// Fetch invoices and expenses in parallel
-			const [invoicesResponse, expensesResponse] = await Promise.all([
-				invoiceService.getInvoices(invoiceParams),
-				expenseService.getExpenses(expenseParams),
-			]);
-
-			// Process invoices
-			if (invoicesResponse.success && invoicesResponse.data) {
-				const invoicesData = Array.isArray(invoicesResponse.data) ? invoicesResponse.data : [];
-				setInvoices(invoicesData);
-			}
-
-			// Process expenses
-			if (expensesResponse.success && expensesResponse.data) {
-				const expensesData = Array.isArray(expensesResponse.data) ? expensesResponse.data : [];
-				setExpenses(expensesData);
-			}
-
-			// Calculate statistics
-			calculateStats(invoicesResponse, expensesResponse);
-		} catch (error: any) {
+			const response = await financeService.getDashboard(hasDepartment && departmentId ? { departmentId } : undefined);
+			setDashboard(response.data);
+		} catch (error: unknown) {
 			console.error("Error loading dashboard data:", error);
-			toast.error("Failed to load dashboard data");
+			toast.error(error instanceof Error ? error.message : "Failed to load dashboard data");
+			setDashboard(null);
 		} finally {
 			setIsLoading(false);
 		}
 	};
 
-	const calculateStats = (invoicesResponse: any, expensesResponse: any) => {
-		// Invoice statistics
-		const invoicesData = Array.isArray(invoicesResponse?.data) ? invoicesResponse.data : [];
-		const totalRevenue = invoicesData
-			.filter((inv: Invoice) => inv.status === "paid")
-			.reduce((sum: number, inv: Invoice) => sum + (inv.totalAmount || 0), 0);
-		
-		const paidInvoices = invoicesData.filter((inv: Invoice) => inv.status === "paid").length;
-		const pendingInvoices = invoicesData.filter((inv: Invoice) => inv.status === "sent" || inv.status === "draft").length;
-		const overdueInvoices = invoicesData.filter((inv: Invoice) => inv.status === "overdue").length;
-		const pendingPayments = invoicesData
-			.filter((inv: Invoice) => inv.status === "sent" || inv.status === "overdue")
-			.reduce((sum: number, inv: Invoice) => sum + (inv.totalAmount || 0), 0);
+	const stats = dashboard?.stats;
+	const topProjects = useMemo(() => (dashboard?.projects || []).slice(0, 8), [dashboard?.projects]);
 
-		// Expense statistics
-		const expensesData = Array.isArray(expensesResponse?.data) ? expensesResponse.data : [];
-		const totalExpenses = expensesData
-			.filter((exp: Expense) => exp.status === "approved")
-			.reduce((sum: number, exp: Expense) => sum + (exp.amount || 0), 0);
-		
-		const pendingExpenses = expensesData.filter((exp: Expense) => exp.status === "pending").length;
+	const categoryChartData = useMemo(
+		() =>
+			(dashboard?.expenseCategories || []).slice(0, 5).map((row, index) => ({
+				label: row.category,
+				value: row.amount,
+				color: ["#8b5cf6", "#3b82f6", "#10b981", "#f59e0b", "#ef4444"][index % 5],
+			})),
+		[dashboard?.expenseCategories],
+	);
 
-		setStats({
-			totalRevenue,
-			totalExpenses,
-			netProfit: totalRevenue - totalExpenses,
-			pendingPayments,
-			totalInvoices: invoicesData.length,
-			paidInvoices,
-			pendingInvoices,
-			overdueInvoices,
-			totalExpenseAmount: totalExpenses,
-			pendingExpenses,
-		});
-	};
-
-	// Get recent invoices (last 5)
-	const recentInvoices = invoices
-		.sort((a, b) => {
-			const dateA = new Date(a.createdAt || a.invoiceDate || 0).getTime();
-			const dateB = new Date(b.createdAt || b.invoiceDate || 0).getTime();
-			return dateB - dateA;
-		})
-		.slice(0, 5);
-
-	// Get recent expenses (last 5)
-	const recentExpenses = expenses
-		.sort((a, b) => {
-			const dateA = new Date(a.createdAt || a.expenseDate || 0).getTime();
-			const dateB = new Date(b.createdAt || b.expenseDate || 0).getTime();
-			return dateB - dateA;
-		})
-		.slice(0, 5);
+	const monthlyComparison = useMemo(() => {
+		const revenue = dashboard?.monthlyRevenue || [];
+		const expenses = dashboard?.monthlyExpenses || [];
+		if (revenue.length < 2) {
+			return {
+				period1: { label: "Expenses", value: stats?.totalExpenses || 0 },
+				period2: { label: "Revenue", value: stats?.totalRevenue || 0 },
+			};
+		}
+		const last = revenue[revenue.length - 1]?.value || 0;
+		const prev = revenue[revenue.length - 2]?.value || 0;
+		const lastExp = expenses[expenses.length - 1]?.value || 0;
+		const prevExp = expenses[expenses.length - 2]?.value || 0;
+		return {
+			period1: { label: revenue[revenue.length - 2]?.label || "Previous", value: prev - prevExp },
+			period2: { label: revenue[revenue.length - 1]?.label || "Current", value: last - lastExp },
+		};
+	}, [dashboard?.monthlyRevenue, dashboard?.monthlyExpenses, stats?.totalExpenses, stats?.totalRevenue]);
 
 	const formatDate = (dateString?: string) => {
 		if (!dateString) return "N/A";
@@ -165,7 +107,6 @@ export default function FinanceDashboard() {
 			const date = new Date(dateString);
 			const now = new Date();
 			const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
-			
 			if (diffInSeconds < 60) return `${diffInSeconds}s ago`;
 			if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)}m ago`;
 			if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)}h ago`;
@@ -191,13 +132,114 @@ export default function FinanceDashboard() {
 		return statusMap[status] || "secondary";
 	};
 
+	const currencySymbol =
+		formatCurrency(0)
+			.replace(/[\d.,]/g, "")
+			.trim() || "$";
+
+	const financeHealth = useMemo(() => {
+		const utilization = Number(stats?.budgetUtilization || 0);
+		const margin = Number(stats?.profitMargin || 0);
+		const pending = stats?.pendingExpenses || 0;
+		const score = Math.round(
+			Math.max(0, 100 - utilization * 0.35) * 0.4 +
+				Math.max(0, Math.min(margin, 100)) * 0.35 +
+				Math.max(0, 100 - pending * 5) * 0.25,
+		);
+		const level = score >= 80 ? "Excellent" : score >= 60 ? "Good" : score >= 40 ? "Fair" : "Poor";
+		return { score, level, utilization };
+	}, [stats]);
+
+	const financeActions = useMemo<ActionRequiredItem[]>(() => {
+		const items: ActionRequiredItem[] = [];
+		if ((stats?.pendingExpenses || 0) > 0) {
+			items.push({
+				id: "pending-expenses",
+				title: "Pending Expense Approvals",
+				description: "Expenses waiting for finance review",
+				count: stats?.pendingExpenses,
+				severity: "warning",
+				onClick: () => navigate("/finance/expenses"),
+			});
+		}
+		if ((stats?.pendingInvoices || 0) > 0) {
+			items.push({
+				id: "pending-invoices",
+				title: "Unpaid Invoices",
+				description: "Invoices awaiting payment",
+				count: stats?.pendingInvoices,
+				severity: "warning",
+				onClick: () => navigate("/finance/invoices"),
+			});
+		}
+		if (financeHealth.utilization > 90) {
+			items.push({
+				id: "budget-pressure",
+				title: "High Budget Utilization",
+				description: `${financeHealth.utilization}% of project budgets used`,
+				severity: "urgent",
+				onClick: () => navigate("/finance/budget"),
+			});
+		}
+		if ((stats?.netProfit || 0) < 0) {
+			items.push({
+				id: "negative-profit",
+				title: "Negative Net Profit",
+				description: "Expenses exceed revenue across tracked projects",
+				severity: "urgent",
+				onClick: () => navigate("/finance/budget/profit-loss"),
+			});
+		}
+		return items;
+	}, [stats, financeHealth.utilization, navigate]);
+
+	const quickActions = [
+		{
+			title: "Expenses",
+			description: "Review & approve",
+			icon: "solar:bill-list-bold-duotone",
+			color: "bg-red-500",
+			onClick: () => navigate("/finance/expenses"),
+		},
+		{
+			title: "Budget",
+			description: "Utilization",
+			icon: "solar:wallet-money-bold-duotone",
+			color: "bg-purple-500",
+			onClick: () => navigate("/finance/budget"),
+		},
+		{
+			title: "Invoices",
+			description: "Billing",
+			icon: "solar:document-text-bold-duotone",
+			color: "bg-blue-500",
+			onClick: () => navigate("/finance/invoices"),
+		},
+		{
+			title: "Profit / Loss",
+			description: "Cross-project",
+			icon: "solar:chart-2-bold-duotone",
+			color: "bg-emerald-500",
+			onClick: () => navigate("/finance/budget/profit-loss"),
+		},
+		{
+			title: "Projects",
+			description: "Financial view",
+			icon: "solar:folder-bold-duotone",
+			color: "bg-indigo-500",
+			onClick: () => navigate("/finance/projects"),
+		},
+	];
+
 	return (
 		<div className="space-y-6">
-			{/* Header */}
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Finance Dashboard</h1>
-					<Text className="text-gray-600 mt-1">
+					<Text className="mt-1 text-gray-600">
+						Cross-project financial overview — {stats?.totalProjects || 0} projects tracked
+					</Text>
+					<Text className="text-sm text-muted-foreground">
 						Welcome back, {staff.firstName} {staff.lastName}
 					</Text>
 				</div>
@@ -209,295 +251,211 @@ export default function FinanceDashboard() {
 					{hasDepartment && departmentName && (
 						<Badge variant="outline" className="bg-green-50 text-green-800">
 							<Icon icon="solar:buildings-bold-duotone" size={16} className="mr-1" />
-							{departmentName} {departmentCode ? `(${departmentCode})` : ''}
-						</Badge>
-					)}
-					{!hasDepartment && (
-						<Badge variant="outline" className="bg-yellow-50 text-yellow-800">
-							<Icon icon="solar:info-circle-bold-duotone" size={16} className="mr-1" />
-							No Department Assigned
+							{departmentName} {departmentCode ? `(${departmentCode})` : ""}
 						</Badge>
 					)}
 				</div>
 			</div>
 
-			{/* Financial KPIs */}
-			<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-				<Card>
-					<CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-						<CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
-						<Icon icon="solar:chart-bold-duotone" size={20} className="text-green-600" />
-					</CardHeader>
-					<CardContent>
-						<div className="text-2xl font-bold text-green-600">
-							{isLoading ? "Loading..." : formatCurrency(stats.totalRevenue)}
-						</div>
-						<Text variant="body2" className="text-green-600">
-							{stats.paidInvoices} paid invoices
-						</Text>
-					</CardContent>
-				</Card>
+			{!isLoading && (
+				<>
+					<SystemHealthHero
+						title="Financial Health"
+						subtitle="Budget utilization, profit margin, and pending approvals across all projects."
+						score={financeHealth.score}
+						level={financeHealth.level}
+						factors={[
+							{ label: "Budget Headroom", value: Math.max(0, 100 - financeHealth.utilization) },
+							{ label: "Profit Margin", value: Math.max(0, Math.min(Number(stats?.profitMargin || 0), 100)) },
+							{ label: "Low Backlog", value: Math.max(0, 100 - (stats?.pendingExpenses || 0) * 5) },
+						]}
+					/>
 
-				<Card>
-					<CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-						<CardTitle className="text-sm font-medium">Total Expenses</CardTitle>
-						<Icon icon="solar:chart-2-bold-duotone" size={20} className="text-red-600" />
-					</CardHeader>
-					<CardContent>
-						<div className="text-2xl font-bold text-red-600">
-							{isLoading ? "Loading..." : formatCurrency(stats.totalExpenses)}
+					<div className="grid gap-6 lg:grid-cols-5">
+						<div className="lg:col-span-2">
+							<ActionRequiredPanel
+								items={financeActions}
+								emptyMessage="No urgent finance approvals or budget alerts."
+							/>
 						</div>
-						<Text variant="body2" className="text-red-600">
-							{stats.pendingExpenses} pending approvals
-						</Text>
-					</CardContent>
-				</Card>
+						<div className="lg:col-span-3">
+							<MvpQuickActions title="Finance Shortcuts" actions={quickActions} columns={3} />
+						</div>
+					</div>
 
-				<Card>
-					<CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-						<CardTitle className="text-sm font-medium">Net Profit</CardTitle>
-						<Icon icon="solar:wallet-money-bold-duotone" size={20} className="text-blue-600" />
-					</CardHeader>
-					<CardContent>
-						<div className={`text-2xl font-bold ${stats.netProfit >= 0 ? "text-blue-600" : "text-red-600"}`}>
-							{isLoading ? "Loading..." : formatCurrency(stats.netProfit)}
-						</div>
-						<Text variant="body2" className={stats.netProfit >= 0 ? "text-blue-600" : "text-red-600"}>
-							{stats.netProfit >= 0 ? "Positive" : "Negative"} balance
-						</Text>
-					</CardContent>
-				</Card>
+					<MvpSectionHeader title="Financial Snapshot" description="Core numbers at a glance." />
+				</>
+			)}
 
-				<Card>
-					<CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-						<CardTitle className="text-sm font-medium">Pending Payments</CardTitle>
-						<Icon icon="solar:clock-circle-bold-duotone" size={20} className="text-orange-600" />
-					</CardHeader>
-					<CardContent>
-						<div className="text-2xl font-bold text-orange-600">
-							{isLoading ? "Loading..." : formatCurrency(stats.pendingPayments)}
-						</div>
-						<Text variant="body2" className="text-orange-600">
-							{stats.pendingInvoices + stats.overdueInvoices} pending invoices
-						</Text>
-					</CardContent>
-				</Card>
+			<div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+				<MvpKpiCard
+					label="Total Revenue"
+					value={isLoading ? "…" : formatCurrency(stats?.totalRevenue || 0)}
+					subtitle={`${stats?.paidInvoices || 0} paid invoices`}
+					icon="solar:chart-bold-duotone"
+					iconClassName="text-green-600"
+					valueClassName="text-green-600"
+					onClick={() => navigate("/finance/invoices")}
+				/>
+				<MvpKpiCard
+					label="Total Expenses"
+					value={isLoading ? "…" : formatCurrency(stats?.totalExpenses || 0)}
+					subtitle={`${stats?.pendingExpenses || 0} pending approvals`}
+					icon="solar:chart-2-bold-duotone"
+					iconClassName="text-red-600"
+					valueClassName="text-red-600"
+					highlight={(stats?.pendingExpenses || 0) > 0}
+					onClick={() => navigate("/finance/expenses")}
+				/>
+				<MvpKpiCard
+					label="Net Profit"
+					value={isLoading ? "…" : formatCurrency(stats?.netProfit || 0)}
+					subtitle={`${stats?.profitMargin || 0}% margin`}
+					icon="solar:wallet-money-bold-duotone"
+					iconClassName={(stats?.netProfit || 0) >= 0 ? "text-blue-600" : "text-red-600"}
+					valueClassName={(stats?.netProfit || 0) >= 0 ? "text-blue-600" : "text-red-600"}
+					highlight={(stats?.netProfit || 0) < 0}
+					onClick={() => navigate("/finance/budget/profit-loss")}
+				/>
+				<MvpKpiCard
+					label="Budget Utilization"
+					value={isLoading ? "…" : `${stats?.budgetUtilization || 0}%`}
+					subtitle={`${stats?.activeProjects || 0} active projects`}
+					icon="solar:folder-bold-duotone"
+					iconClassName="text-purple-600"
+					valueClassName="text-purple-600"
+					highlight={Number(stats?.budgetUtilization || 0) > 90}
+					onClick={() => navigate("/finance/budget")}
+				/>
 			</div>
 
-			{/* Charts Section */}
-			<div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-				{/* Cost Breakdown Donut Chart */}
+			<MvpSectionHeader title="Charts & Trends" description="Detailed breakdown when you need more context." />
+
+			<div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
 				<CostDonutChart
-					title="Cost Breakdown"
-					total={stats.totalExpenses + stats.totalRevenue}
+					title="Revenue vs Expenses"
+					total={(stats?.totalRevenue || 0) + (stats?.totalExpenses || 0)}
 					data={[
-						{
-							label: "Revenue",
-							value: stats.totalRevenue,
-							color: "#10b981",
-						},
-						{
-							label: "Expenses",
-							value: stats.totalExpenses,
-							color: "#ef4444",
-						},
+						{ label: "Revenue", value: stats?.totalRevenue || 0, color: "#10b981" },
+						{ label: "Expenses", value: stats?.totalExpenses || 0, color: "#ef4444" },
 					]}
-					currency={formatCurrency(0).replace(/[\d.,]/g, '').trim() || '$'}
+					currency={currencySymbol}
 				/>
 
-				{/* Month Comparison */}
 				<ComparisonBarChart
-					title="Monthly Comparison"
-					period1={{ label: "Last Month", value: stats.totalRevenue * 0.9 }}
-					period2={{ label: "This Month", value: stats.totalRevenue }}
-					currency={formatCurrency(0).replace(/[\d.,]/g, '').trim() || '$'}
+					title="Monthly Net (Revenue − Expenses)"
+					period1={monthlyComparison.period1}
+					period2={monthlyComparison.period2}
+					currency={currencySymbol}
 				/>
 
-				{/* Expense Categories */}
 				<HorizontalBarChart
-					title="Expense Categories"
-					data={[
-						{ label: "Personnel", value: stats.totalExpenses * 0.35 },
-						{ label: "Transport & Fuel", value: stats.totalExpenses * 0.20 },
-						{ label: "Field Activities", value: stats.totalExpenses * 0.15 },
-						{ label: "Consultants", value: stats.totalExpenses * 0.20 },
-						{ label: "Materials", value: stats.totalExpenses * 0.10 },
-					]}
-					unit={formatCurrency(0).replace(/[\d.,]/g, '').trim() || '$'}
-					showTopNote={true}
-					topNoteText="Top 3 categories make up {percentage}% of total expenses"
+					title="Expense Categories (All Projects)"
+					data={categoryChartData.map((row) => ({ label: row.label, value: row.value }))}
+					unit={currencySymbol}
+					showTopNote={categoryChartData.length > 0}
+					topNoteText="Top categories from approved project expenses"
 					color="#8b5cf6"
 				/>
 
-				{/* Revenue Trend */}
 				<UsageAreaChart
-					title="Revenue Trend"
-					historicalData={[
-						{ date: "Jan", value: stats.totalRevenue * 0.7 },
-						{ date: "Feb", value: stats.totalRevenue * 0.8 },
-						{ date: "Mar", value: stats.totalRevenue * 0.85 },
-						{ date: "Apr", value: stats.totalRevenue * 0.9 },
-					]}
-					predictedData={[
-						{ date: "May", value: stats.totalRevenue * 0.95 },
-						{ date: "Jun", value: stats.totalRevenue },
-					]}
-					historicalLabel="Actual"
-					predictedLabel="Forecast"
-					predictedValue={stats.totalRevenue}
-					unit={formatCurrency(0).replace(/[\d.,]/g, '').trim() || '$'}
+					title="Revenue Trend (6 months)"
+					historicalData={(dashboard?.monthlyRevenue || []).slice(0, -1).map((point) => ({
+						date: point.label,
+						value: point.value,
+					}))}
+					predictedData={(dashboard?.monthlyRevenue || []).slice(-1).map((point) => ({
+						date: point.label,
+						value: point.value,
+					}))}
+					historicalLabel="Revenue"
+					predictedLabel="Latest"
+					predictedValue={dashboard?.monthlyRevenue?.[dashboard.monthlyRevenue.length - 1]?.value || 0}
+					unit={currencySymbol}
 				/>
 
-				{/* Profit Margin Gauge */}
-				<GaugeChart
-					title="Profit Margin"
-					value={stats.totalRevenue > 0 ? (stats.netProfit / stats.totalRevenue) * 100 : 0}
-					maxValue={100}
-					unit="%"
-					color="#10b981"
-				/>
+				<GaugeChart title="Profit Margin" value={stats?.profitMargin || 0} maxValue={100} unit="%" color="#10b981" />
 
-				{/* Financial Progress */}
 				<ProgressBarsChart
-					title="Financial Progress"
+					title="Budget Utilization"
 					sections={[
 						{
-							label: "Revenue Collected",
-							current: stats.totalRevenue,
-							target: stats.totalRevenue * 1.2,
-							unit: formatCurrency(0).replace(/[\d.,]/g, '').trim() || '$',
+							label: "Approved Expenses",
+							current: stats?.totalExpenses || 0,
+							target: stats?.totalBudget || 0,
+							unit: currencySymbol,
 							showTarget: true,
 						},
 						{
-							label: "Expenses Approved",
-							current: stats.totalExpenses,
-							target: stats.totalExpenses * 1.1,
-							unit: formatCurrency(0).replace(/[\d.,]/g, '').trim() || '$',
+							label: "Pending Payments",
+							current: stats?.pendingPayments || 0,
+							target: stats?.totalRevenue || 0,
+							unit: currencySymbol,
 							showTarget: true,
 						},
 					]}
 				/>
 			</div>
 
-			{/* Quick Actions */}
-			<div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-				<Card>
-					<CardHeader>
-						<CardTitle className="flex items-center gap-2">
-							<Icon icon="solar:lightning-bold-duotone" size={20} />
-							Quick Actions
-						</CardTitle>
-					</CardHeader>
-					<CardContent className="space-y-3">
-						<Button 
-							className="w-full justify-start" 
-							variant="outline"
-							onClick={() => navigate("/finance/invoices/create")}
-						>
-							<Icon icon="solar:document-add-bold-duotone" size={18} className="mr-2" />
-							Create New Invoice
-						</Button>
-						<Button 
-							className="w-full justify-start" 
-							variant="outline"
-							onClick={() => navigate("/finance/payments/record")}
-						>
-							<Icon icon="solar:card-2-bold-duotone" size={18} className="mr-2" />
-							Record Payment
-						</Button>
-						<Button 
-							className="w-full justify-start" 
-							variant="outline"
-							onClick={() => navigate("/finance/expenses/add")}
-						>
-							<Icon icon="solar:receipt-bold-duotone" size={18} className="mr-2" />
-							Add Expense
-						</Button>
-						<Button 
-							className="w-full justify-start" 
-							variant="outline"
-							onClick={() => navigate("/finance/reports")}
-						>
-							<Icon icon="solar:chart-square-bold-duotone" size={18} className="mr-2" />
-							Generate Report
-						</Button>
-					</CardContent>
-				</Card>
-
-				<Card>
-					<CardHeader>
-						<CardTitle className="flex items-center gap-2">
-							<Icon icon="solar:bell-bing-bold-duotone" size={20} />
-							Recent Activity
-						</CardTitle>
-					</CardHeader>
-					<CardContent>
-						<ScrollArea className="h-64">
-							<div className="space-y-3">
-								{isLoading ? (
-									<Text className="text-center text-muted-foreground">Loading activity...</Text>
-								) : recentInvoices.length === 0 && recentExpenses.length === 0 ? (
-									<Text className="text-center text-muted-foreground">No recent activity</Text>
-								) : (
-									<>
-										{recentInvoices.map((invoice) => (
-											<div 
-												key={invoice.id || invoice.invoiceId} 
-												className="flex items-center gap-3 p-2 rounded-lg bg-green-50 hover:bg-green-100 cursor-pointer"
-												onClick={() => navigate(`/finance/invoices`)}
+			<Card>
+				<CardHeader className="flex flex-row items-center justify-between">
+					<CardTitle className="flex items-center gap-2">
+						<Icon icon="solar:folder-bold-duotone" size={20} />
+						Project Financial Snapshot
+					</CardTitle>
+					<Button variant="ghost" size="sm" onClick={() => navigate("/finance/projects")}>
+						View all projects
+					</Button>
+				</CardHeader>
+				<CardContent>
+					{isLoading ? (
+						<Text className="text-muted-foreground">Loading project financials...</Text>
+					) : topProjects.length === 0 ? (
+						<Text className="text-muted-foreground">No project financial data found.</Text>
+					) : (
+						<div className="space-y-3">
+							{topProjects.map((project) => (
+								<div key={project.id} className="rounded-lg border p-4">
+									<div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+										<div>
+											<Text className="font-semibold">{project.name}</Text>
+											<Text variant="body2" className="text-muted-foreground">
+												{project.client} · Budget {formatCurrency(project.budget)} · Spent{" "}
+												{formatCurrency(project.actual)}
+											</Text>
+										</div>
+										<div className="flex items-center gap-3">
+											<Badge
+												variant={
+													project.health === "Critical"
+														? "destructive"
+														: project.health === "Warning"
+															? "secondary"
+															: "default"
+												}
 											>
-												<Icon 
-													icon={invoice.status === "paid" ? "solar:check-circle-bold-duotone" : "solar:document-add-bold-duotone"} 
-													size={20} 
-													className={invoice.status === "paid" ? "text-green-600" : "text-blue-600"} 
-												/>
-												<div className="flex-1">
-													<Text className="text-sm font-medium">
-														{invoice.status === "paid" ? "Payment Received" : "Invoice Created"}
-													</Text>
-													<Text variant="body2" className="text-gray-500">
-														{formatCurrency(invoice.totalAmount || 0)} - {invoice.invoiceNumber}
-													</Text>
-												</div>
-												<Text variant="body2" className="text-gray-400">
-													{formatTimeAgo(invoice.createdAt || invoice.invoiceDate)}
-												</Text>
-											</div>
-										))}
-										{recentExpenses.map((expense) => (
-											<div 
-												key={expense.id || expense.dbId} 
-												className="flex items-center gap-3 p-2 rounded-lg bg-orange-50 hover:bg-orange-100 cursor-pointer"
-												onClick={() => navigate(`/finance/expenses`)}
-											>
-												<Icon 
-													icon={expense.status === "approved" ? "solar:check-circle-bold-duotone" : "solar:clock-circle-bold-duotone"} 
-													size={20} 
-													className={expense.status === "approved" ? "text-green-600" : "text-orange-600"} 
-												/>
-												<div className="flex-1">
-													<Text className="text-sm font-medium">
-														{expense.status === "approved" ? "Expense Approved" : "Expense Pending"}
-													</Text>
-													<Text variant="body2" className="text-gray-500">
-														{formatCurrency(expense.amount || 0)} - {expense.description}
-													</Text>
-												</div>
-												<Text variant="body2" className="text-gray-400">
-													{formatTimeAgo(expense.createdAt || expense.expenseDate)}
-												</Text>
-											</div>
-										))}
-									</>
-								)}
-							</div>
-						</ScrollArea>
-					</CardContent>
-				</Card>
-			</div>
+												{project.health}
+											</Badge>
+											<Text className="text-sm font-medium text-green-600">
+												Profit {formatCurrency(project.profit)}
+											</Text>
+										</div>
+									</div>
+									<div className="mt-3">
+										<div className="mb-1 flex justify-between text-xs text-muted-foreground">
+											<span>Budget used</span>
+											<span>{project.spentPercent}%</span>
+										</div>
+										<Progress value={Math.min(project.spentPercent, 100)} className="h-2" />
+									</div>
+								</div>
+							))}
+						</div>
+					)}
+				</CardContent>
+			</Card>
 
-			{/* Recent Invoices & Expenses */}
-			<div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+			<div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
 				<Card>
 					<CardHeader>
 						<div className="flex items-center justify-between">
@@ -513,35 +471,27 @@ export default function FinanceDashboard() {
 					<CardContent>
 						{isLoading ? (
 							<Text className="text-center text-muted-foreground">Loading invoices...</Text>
-						) : recentInvoices.length === 0 ? (
+						) : (dashboard?.recentInvoices || []).length === 0 ? (
 							<Text className="text-center text-muted-foreground">No invoices found</Text>
 						) : (
 							<Table>
 								<TableHeader>
 									<TableRow>
 										<TableHead>Invoice #</TableHead>
-										<TableHead>Client</TableHead>
+										<TableHead>Project</TableHead>
 										<TableHead>Amount</TableHead>
 										<TableHead>Status</TableHead>
-										<TableHead>Date</TableHead>
 									</TableRow>
 								</TableHeader>
 								<TableBody>
-									{recentInvoices.map((invoice) => (
-										<TableRow 
-											key={invoice.id || invoice.invoiceId}
-											className="cursor-pointer"
-											onClick={() => navigate("/finance/invoices")}
-										>
+									{dashboard!.recentInvoices.slice(0, 5).map((invoice) => (
+										<TableRow key={invoice.id} className="cursor-pointer" onClick={() => navigate("/finance/invoices")}>
 											<TableCell className="font-medium">{invoice.invoiceNumber}</TableCell>
-											<TableCell>{invoice.clientName || invoice.clientCompany || "N/A"}</TableCell>
-											<TableCell>{formatCurrency(invoice.totalAmount || 0)}</TableCell>
+											<TableCell>{invoice.project}</TableCell>
+											<TableCell>{formatCurrency(invoice.amount)}</TableCell>
 											<TableCell>
-												<Badge variant={getStatusBadgeVariant(invoice.status)}>
-													{invoice.status || "draft"}
-												</Badge>
+												<Badge variant={getStatusBadgeVariant(invoice.status)}>{invoice.status}</Badge>
 											</TableCell>
-											<TableCell>{formatDate(invoice.invoiceDate)}</TableCell>
 										</TableRow>
 									))}
 								</TableBody>
@@ -565,35 +515,27 @@ export default function FinanceDashboard() {
 					<CardContent>
 						{isLoading ? (
 							<Text className="text-center text-muted-foreground">Loading expenses...</Text>
-						) : recentExpenses.length === 0 ? (
+						) : (dashboard?.recentExpenses || []).length === 0 ? (
 							<Text className="text-center text-muted-foreground">No expenses found</Text>
 						) : (
 							<Table>
 								<TableHeader>
 									<TableRow>
+										<TableHead>Project</TableHead>
 										<TableHead>Description</TableHead>
-										<TableHead>Category</TableHead>
 										<TableHead>Amount</TableHead>
 										<TableHead>Status</TableHead>
-										<TableHead>Date</TableHead>
 									</TableRow>
 								</TableHeader>
 								<TableBody>
-									{recentExpenses.map((expense) => (
-										<TableRow 
-											key={expense.id || expense.dbId}
-											className="cursor-pointer"
-											onClick={() => navigate("/finance/expenses")}
-										>
+									{dashboard!.recentExpenses.slice(0, 5).map((expense) => (
+										<TableRow key={expense.id} className="cursor-pointer" onClick={() => navigate("/finance/expenses")}>
+											<TableCell>{expense.project}</TableCell>
 											<TableCell className="font-medium">{expense.description}</TableCell>
-											<TableCell>{expense.category || "N/A"}</TableCell>
-											<TableCell>{formatCurrency(expense.amount || 0)}</TableCell>
+											<TableCell>{formatCurrency(expense.amount)}</TableCell>
 											<TableCell>
-												<Badge variant={getStatusBadgeVariant(expense.status)}>
-													{expense.status || "draft"}
-												</Badge>
+												<Badge variant={getStatusBadgeVariant(expense.status)}>{expense.status}</Badge>
 											</TableCell>
-											<TableCell>{formatDate(expense.expenseDate)}</TableCell>
 										</TableRow>
 									))}
 								</TableBody>
@@ -602,6 +544,55 @@ export default function FinanceDashboard() {
 					</CardContent>
 				</Card>
 			</div>
+
+			<Card>
+				<CardHeader>
+					<CardTitle className="flex items-center gap-2">
+						<Icon icon="solar:bell-bing-bold-duotone" size={20} />
+						Recent Activity
+					</CardTitle>
+				</CardHeader>
+				<CardContent>
+					<ScrollArea className="h-64">
+						<div className="space-y-3">
+							{isLoading ? (
+								<Text className="text-center text-muted-foreground">Loading activity...</Text>
+							) : (
+								<>
+									{(dashboard?.recentInvoices || []).slice(0, 3).map((invoice) => (
+										<div key={`inv-${invoice.id}`} className="flex items-center gap-3 rounded-lg bg-green-50 p-2">
+											<Icon icon="solar:document-bold-duotone" size={20} className="text-green-600" />
+											<div className="flex-1">
+												<Text className="text-sm font-medium">Invoice {invoice.invoiceNumber}</Text>
+												<Text variant="body2" className="text-gray-500">
+													{formatCurrency(invoice.amount)} · {invoice.project}
+												</Text>
+											</div>
+											<Text variant="body2" className="text-gray-400">
+												{formatTimeAgo(invoice.date)}
+											</Text>
+										</div>
+									))}
+									{(dashboard?.recentExpenses || []).slice(0, 3).map((expense) => (
+										<div key={`exp-${expense.id}`} className="flex items-center gap-3 rounded-lg bg-orange-50 p-2">
+											<Icon icon="solar:receipt-bold-duotone" size={20} className="text-orange-600" />
+											<div className="flex-1">
+												<Text className="text-sm font-medium">{expense.description}</Text>
+												<Text variant="body2" className="text-gray-500">
+													{formatCurrency(expense.amount)} · {expense.project}
+												</Text>
+											</div>
+											<Text variant="body2" className="text-gray-400">
+												{formatTimeAgo(expense.date)}
+											</Text>
+										</div>
+									))}
+								</>
+							)}
+						</div>
+					</ScrollArea>
+				</CardContent>
+			</Card>
 		</div>
 	);
 }

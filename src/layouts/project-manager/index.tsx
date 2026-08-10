@@ -1,5 +1,6 @@
-import { Outlet, Navigate } from "react-router";
+import { Navigate } from "react-router";
 import { useStaffInfo } from "@/store/staffStore";
+import { usePortalNavData } from "@/hooks/use-portal-nav-data";
 import { projectManagerNavData } from "../dashboard/nav/nav-data/nav-data-project-manager";
 import { ThemeLayout } from "#/enum";
 import Logo from "@/components/logo";
@@ -9,6 +10,7 @@ import Header from "../dashboard/header";
 import Main from "../dashboard/main";
 import { NavHorizontalLayout, NavMobileLayout, NavVerticalLayout } from "../dashboard/nav";
 import { useEffect, useState } from "react";
+import { canAccessPortal, getPortalHomePath, getStaffRole } from "@/utils/portal-routing";
 
 export default function ProjectManagerLayout() {
 	const staff = useStaffInfo();
@@ -22,9 +24,9 @@ export default function ProjectManagerLayout() {
 				setIsLoading(false);
 				return;
 			}
-			
+
 			// Fallback: check localStorage
-			const storedStaffInfo = localStorage.getItem('staffInfo');
+			const storedStaffInfo = localStorage.getItem("staffInfo");
 			if (storedStaffInfo) {
 				try {
 					const parsed = JSON.parse(storedStaffInfo);
@@ -33,10 +35,10 @@ export default function ProjectManagerLayout() {
 						return;
 					}
 				} catch (e) {
-					console.error('Error parsing staff info:', e);
+					console.error("Error parsing staff info:", e);
 				}
 			}
-			
+
 			// If still no staff info after a short delay, allow render
 			setTimeout(() => setIsLoading(false), 1000);
 		};
@@ -53,27 +55,11 @@ export default function ProjectManagerLayout() {
 		);
 	}
 
-	// Get role from staff or localStorage
-	const userRole = staff?.role || (() => {
-		try {
-			const stored = localStorage.getItem('staffInfo');
-			if (stored) {
-				const parsed = JSON.parse(stored);
-				return parsed?.role || '';
-			}
-		} catch (e) {
-			console.error('Error reading staff info:', e);
-		}
-		return '';
-	})();
+	const roleKey = getStaffRole(staff).toLowerCase().replace(/\s+/g, "");
+	const isElevated = ["superadmin", "admin", "administrator"].includes(roleKey);
 
-	const roleLower = (userRole || '').toLowerCase();
-	
-	// Allow access if role is 'Project Manager' or 'project manager'
-	if (roleLower !== 'project manager') {
-		console.log('User role does not match Project Manager. Current role:', userRole, 'Staff object:', staff);
-		// Redirect to regular dashboard if not Project Manager user
-		return <Navigate to="/dashboard" replace />;
+	if (!canAccessPortal("project-manager", staff) && !isElevated) {
+		return <Navigate to={getPortalHomePath(staff)} replace />;
 	}
 
 	return (
@@ -84,10 +70,11 @@ export default function ProjectManagerLayout() {
 }
 
 function MobileLayout() {
+	const filteredNavData = usePortalNavData(projectManagerNavData);
 	return (
 		<>
 			{/* Sticky Header */}
-			<Header leftSlot={<NavMobileLayout data={projectManagerNavData} />} />
+			<Header leftSlot={<NavMobileLayout data={filteredNavData} />} />
 			<Main />
 		</>
 	);
@@ -101,12 +88,13 @@ function PcLayout() {
 }
 
 function PcHorizontalLayout() {
+	const filteredNavData = usePortalNavData(projectManagerNavData);
 	return (
 		<>
 			{/* Sticky Header */}
 			<Header leftSlot={<Logo />} />
 			{/* Sticky Nav */}
-			<NavHorizontalLayout data={projectManagerNavData} />
+			<NavHorizontalLayout data={filteredNavData} />
 
 			<Main />
 		</>
@@ -114,6 +102,7 @@ function PcHorizontalLayout() {
 }
 
 function PcVerticalLayout() {
+	const filteredNavData = usePortalNavData(projectManagerNavData);
 	const settings = useSettings();
 	const { themeLayout } = settings;
 	const isTablet = useMediaQuery(between("md", "lg"));
@@ -126,7 +115,7 @@ function PcVerticalLayout() {
 	return (
 		<>
 			{/* Fixed Header */}
-			<NavVerticalLayout data={projectManagerNavData} />
+			<NavVerticalLayout data={filteredNavData} />
 
 			<div
 				className="relative w-full min-h-screen flex flex-col transition-[padding] duration-300 ease-in-out"
@@ -134,10 +123,9 @@ function PcVerticalLayout() {
 					paddingLeft: mainPaddingLeft,
 				}}
 			>
-				<Header leftSlot={<NavMobileLayout data={projectManagerNavData} />} />
+				<Header leftSlot={<NavMobileLayout data={filteredNavData} />} />
 				<Main />
 			</div>
 		</>
 	);
 }
-

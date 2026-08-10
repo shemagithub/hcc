@@ -1,5 +1,6 @@
 import { Outlet, Navigate } from "react-router";
 import { useStaffInfo } from "@/store/staffStore";
+import { usePortalNavData } from "@/hooks/use-portal-nav-data";
 import { logisticNavData } from "../dashboard/nav/nav-data/nav-data-logistic";
 import { ThemeLayout } from "#/enum";
 import Logo from "@/components/logo";
@@ -22,9 +23,9 @@ export default function LogisticLayout() {
 				setIsLoading(false);
 				return;
 			}
-			
+
 			// Fallback: check localStorage
-			const storedStaffInfo = localStorage.getItem('staffInfo');
+			const storedStaffInfo = localStorage.getItem("staffInfo");
 			if (storedStaffInfo) {
 				try {
 					const parsed = JSON.parse(storedStaffInfo);
@@ -33,10 +34,10 @@ export default function LogisticLayout() {
 						return;
 					}
 				} catch (e) {
-					console.error('Error parsing staff info:', e);
+					console.error("Error parsing staff info:", e);
 				}
 			}
-			
+
 			// If still no staff info after a short delay, allow render
 			setTimeout(() => setIsLoading(false), 1000);
 		};
@@ -54,24 +55,26 @@ export default function LogisticLayout() {
 	}
 
 	// Get role from staff or localStorage
-	const userRole = staff?.role || (() => {
-		try {
-			const stored = localStorage.getItem('staffInfo');
-			if (stored) {
-				const parsed = JSON.parse(stored);
-				return parsed?.role || '';
+	const userRole =
+		staff?.role ||
+		(() => {
+			try {
+				const stored = localStorage.getItem("staffInfo");
+				if (stored) {
+					const parsed = JSON.parse(stored);
+					return parsed?.role || "";
+				}
+			} catch (e) {
+				console.error("Error reading staff info:", e);
 			}
-		} catch (e) {
-			console.error('Error reading staff info:', e);
-		}
-		return '';
-	})();
+			return "";
+		})();
 
-	const roleLower = (userRole || '').toLowerCase();
-	
+	const roleLower = (userRole || "").toLowerCase();
+
 	// Allow access if role is 'logistic' or 'logistics'
-	if (roleLower !== 'logistic' && roleLower !== 'logistics') {
-		console.log('User role does not match Logistic. Current role:', userRole, 'Staff object:', staff);
+	if (roleLower !== "logistic" && roleLower !== "logistics") {
+		console.log("User role does not match Logistic. Current role:", userRole, "Staff object:", staff);
 		// Redirect to regular dashboard if not Logistic user
 		return <Navigate to="/dashboard" replace />;
 	}
@@ -84,10 +87,11 @@ export default function LogisticLayout() {
 }
 
 function MobileLayout() {
+	const filteredNavData = usePortalNavData(logisticNavData);
 	return (
 		<>
 			{/* Sticky Header */}
-			<Header leftSlot={<NavMobileLayout data={logisticNavData} />} />
+			<Header leftSlot={<NavMobileLayout data={filteredNavData} />} />
 			<Main />
 		</>
 	);
@@ -101,12 +105,13 @@ function PcLayout() {
 }
 
 function PcHorizontalLayout() {
+	const filteredNavData = usePortalNavData(logisticNavData);
 	return (
 		<>
 			{/* Sticky Header */}
 			<Header leftSlot={<Logo />} />
 			{/* Sticky Nav */}
-			<NavHorizontalLayout data={logisticNavData} />
+			<NavHorizontalLayout data={filteredNavData} />
 
 			<Main />
 		</>
@@ -114,6 +119,7 @@ function PcHorizontalLayout() {
 }
 
 function PcVerticalLayout() {
+	const filteredNavData = usePortalNavData(logisticNavData);
 	const settings = useSettings();
 	const { themeLayout } = settings;
 	const isTablet = useMediaQuery(between("md", "lg"));
@@ -126,7 +132,7 @@ function PcVerticalLayout() {
 	return (
 		<>
 			{/* Fixed Header */}
-			<NavVerticalLayout data={logisticNavData} />
+			<NavVerticalLayout data={filteredNavData} />
 
 			<div
 				className="relative w-full min-h-screen flex flex-col transition-[padding] duration-300 ease-in-out"
@@ -134,10 +140,9 @@ function PcVerticalLayout() {
 					paddingLeft: mainPaddingLeft,
 				}}
 			>
-				<Header leftSlot={<NavMobileLayout data={logisticNavData} />} />
+				<Header leftSlot={<NavMobileLayout data={filteredNavData} />} />
 				<Main />
 			</div>
 		</>
 	);
 }
-

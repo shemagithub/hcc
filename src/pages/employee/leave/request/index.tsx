@@ -10,9 +10,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/ui/textarea";
 import { toast } from "sonner";
 import leaveRequestService, { type CreateLeaveRequestRequest } from "@/api/services/leaveRequestService";
+import { usePortalBasePath, portalPath } from "@/hooks/use-portal-base-path";
 
 export default function EmployeeRequestLeavePage() {
 	const navigate = useNavigate();
+	const portalBase = usePortalBasePath();
 	const [formData, setFormData] = useState<CreateLeaveRequestRequest>({
 		leaveType: "annual",
 		startDate: "",
@@ -26,20 +28,20 @@ export default function EmployeeRequestLeavePage() {
 	const [calculatedDays, setCalculatedDays] = useState<number>(0);
 
 	// Calculate days when dates change
-	const handleDateChange = (field: 'startDate' | 'endDate', value: string) => {
+	const handleDateChange = (field: "startDate" | "endDate", value: string) => {
 		setFormData({ ...formData, [field]: value });
-		
-		if (field === 'startDate' && formData.endDate) {
+
+		if (field === "startDate" && formData.endDate) {
 			const days = calculateDays(value, formData.endDate);
 			setCalculatedDays(days);
-			setFormData(prev => ({ ...prev, [field]: value, totalDays: days }));
-		} else if (field === 'endDate' && formData.startDate) {
+			setFormData((prev) => ({ ...prev, [field]: value, totalDays: days }));
+		} else if (field === "endDate" && formData.startDate) {
 			const days = calculateDays(formData.startDate, value);
 			setCalculatedDays(days);
-			setFormData(prev => ({ ...prev, [field]: value, totalDays: days }));
-		} else if (field === 'startDate' && !formData.endDate) {
+			setFormData((prev) => ({ ...prev, [field]: value, totalDays: days }));
+		} else if (field === "startDate" && !formData.endDate) {
 			setCalculatedDays(0);
-		} else if (field === 'endDate' && !formData.startDate) {
+		} else if (field === "endDate" && !formData.startDate) {
 			setCalculatedDays(0);
 		}
 	};
@@ -58,7 +60,7 @@ export default function EmployeeRequestLeavePage() {
 		e.preventDefault();
 		try {
 			setIsLoading(true);
-			
+
 			// Validate required fields
 			if (!formData.leaveType) {
 				toast.error("Please select a leave type");
@@ -116,7 +118,7 @@ export default function EmployeeRequestLeavePage() {
 			console.log("Submitting leave request with data:", requestData);
 
 			const response = await leaveRequestService.createLeaveRequest(requestData);
-			
+
 			if (response.success) {
 				toast.success("Leave request submitted successfully!");
 				// Reset form
@@ -130,7 +132,7 @@ export default function EmployeeRequestLeavePage() {
 					notes: "",
 				});
 				setCalculatedDays(0);
-				navigate("/employee/leave");
+				navigate(portalPath(portalBase, "/leave"));
 			} else {
 				toast.error(response.message || "Failed to submit leave request");
 			}
@@ -149,7 +151,7 @@ export default function EmployeeRequestLeavePage() {
 					<h1 className="text-3xl font-bold text-gray-900">Request Leave</h1>
 					<Text className="text-gray-600 mt-1">Submit a new leave request</Text>
 				</div>
-				<Button variant="outline" onClick={() => navigate("/employee/leave")}>
+				<Button variant="outline" onClick={() => navigate(portalPath(portalBase, "/leave"))}>
 					<Icon icon="solar:arrow-left-bold-duotone" size={16} className="mr-2" />
 					Back to Leave
 				</Button>
@@ -190,7 +192,9 @@ export default function EmployeeRequestLeavePage() {
 									min="0.5"
 									step="0.5"
 									value={calculatedDays > 0 ? calculatedDays : formData.totalDays || ""}
-									onChange={(e) => setFormData({ ...formData, totalDays: e.target.value ? parseFloat(e.target.value) : undefined })}
+									onChange={(e) =>
+										setFormData({ ...formData, totalDays: e.target.value ? parseFloat(e.target.value) : undefined })
+									}
 									placeholder="Auto-calculated"
 									disabled={calculatedDays > 0}
 								/>
@@ -207,9 +211,9 @@ export default function EmployeeRequestLeavePage() {
 									id="startDate"
 									type="date"
 									value={formData.startDate}
-									onChange={(e) => handleDateChange('startDate', e.target.value)}
+									onChange={(e) => handleDateChange("startDate", e.target.value)}
 									required
-									min={new Date().toISOString().split('T')[0]}
+									min={new Date().toISOString().split("T")[0]}
 								/>
 							</div>
 							<div className="space-y-2">
@@ -218,9 +222,9 @@ export default function EmployeeRequestLeavePage() {
 									id="endDate"
 									type="date"
 									value={formData.endDate}
-									onChange={(e) => handleDateChange('endDate', e.target.value)}
+									onChange={(e) => handleDateChange("endDate", e.target.value)}
 									required
-									min={formData.startDate || new Date().toISOString().split('T')[0]}
+									min={formData.startDate || new Date().toISOString().split("T")[0]}
 								/>
 							</div>
 						</div>
@@ -249,11 +253,7 @@ export default function EmployeeRequestLeavePage() {
 						</div>
 
 						<div className="flex justify-end gap-2 pt-4">
-							<Button
-								type="button"
-								variant="outline"
-								onClick={() => navigate("/employee/leave")}
-							>
+							<Button type="button" variant="outline" onClick={() => navigate(portalPath(portalBase, "/leave"))}>
 								Cancel
 							</Button>
 							<Button type="submit" disabled={isLoading}>

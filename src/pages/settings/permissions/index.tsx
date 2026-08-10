@@ -14,7 +14,12 @@ import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import roleService, { type Role, type CreateRoleRequest } from "@/api/services/roleService";
 import staffService, { type StaffUser } from "@/api/services/staffService";
-import userPermissionService, { type UserPermission, type SetPermissionRequest } from "@/api/services/userPermissionService";
+import userPermissionService, {
+	type UserPermission,
+	type SetPermissionRequest,
+} from "@/api/services/userPermissionService";
+import { useConfirm } from "@/components/confirm-dialog";
+import { PORTAL_OPTIONS, getPortalLabel } from "@/constants/role-permissions";
 
 // Comprehensive permission categories covering all website pages
 const permissionCategories = [
@@ -102,6 +107,16 @@ const permissionCategories = [
 		],
 	},
 	{
+		name: "leave",
+		label: "Leave Management",
+		description: "Employee leave requests, approvals, and team leave management",
+		permissions: ["view", "create", "edit", "delete", "approve", "manage"],
+		subPages: [
+			{ name: "my_leave", label: "My Leave Requests" },
+			{ name: "team_leave", label: "Team Leave Management" },
+		],
+	},
+	{
 		name: "settings",
 		label: "System Settings",
 		description: "System configuration and permissions",
@@ -125,6 +140,7 @@ const permissionCategories = [
 ];
 
 export default function UserRolesPermissions() {
+	const { confirm } = useConfirm();
 	const [activeTab, setActiveTab] = useState("roles");
 	const [searchTerm, setSearchTerm] = useState("");
 	const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -133,7 +149,7 @@ export default function UserRolesPermissions() {
 	const [showUserDetails, setShowUserDetails] = useState<string | null>(null);
 	const [showBulkAssignDialog, setShowBulkAssignDialog] = useState(false);
 	const [showUserPermissionsDialog, setShowUserPermissionsDialog] = useState<number | null>(null);
-	
+
 	// API state
 	const [roles, setRoles] = useState<Role[]>([]);
 	const [staffUsers, setStaffUsers] = useState<StaffUser[]>([]);
@@ -143,23 +159,32 @@ export default function UserRolesPermissions() {
 	const [isDeleting, setIsDeleting] = useState(false);
 	const [isUpdatingUserRole, setIsUpdatingUserRole] = useState(false);
 	const [stats, setStats] = useState({ total: 0, active: 0, inactive: 0 });
-	
+
 	// User permissions state
 	const [userPermissions, setUserPermissions] = useState<UserPermission[]>([]);
 	const [isLoadingPermissions, setIsLoadingPermissions] = useState(false);
-	const [selectedUserPermissions, setSelectedUserPermissions] = useState<Record<string, 'allow' | 'deny' | 'inherit'>>({});
-	const [permissionStats, setPermissionStats] = useState({ total: 0, usersWithPermissions: 0, allowed: 0, denied: 0, inherited: 0 });
-	
+	const [selectedUserPermissions, setSelectedUserPermissions] = useState<Record<string, "allow" | "deny" | "inherit">>(
+		{},
+	);
+	const [permissionStats, setPermissionStats] = useState({
+		total: 0,
+		usersWithPermissions: 0,
+		allowed: 0,
+		denied: 0,
+		inherited: 0,
+	});
+
 	// Form state
 	const [roleForm, setRoleForm] = useState<CreateRoleRequest>({
 		name: "",
 		description: "",
 		permissions: [],
+		controlPanel: "",
 		status: "active",
 		notes: "",
 	});
 	const [selectedPermissions, setSelectedPermissions] = useState<Record<string, string[]>>({});
-	
+
 	// User selection state
 	const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
 	const [bulkAssignRole, setBulkAssignRole] = useState<string>("");
@@ -173,7 +198,7 @@ export default function UserRolesPermissions() {
 				status: statusFilter !== "all" ? statusFilter : undefined,
 				limit: 100,
 			});
-			
+
 			if (response.success && response.data) {
 				setRoles(response.data);
 				if (response.stats) {
@@ -185,8 +210,8 @@ export default function UserRolesPermissions() {
 				}
 			}
 		} catch (error: any) {
-			console.error('Error loading roles:', error);
-			toast.error(error.message || 'Failed to load roles');
+			console.error("Error loading roles:", error);
+			toast.error(error.message || "Failed to load roles");
 		} finally {
 			setIsLoadingRoles(false);
 		}
@@ -197,9 +222,9 @@ export default function UserRolesPermissions() {
 		try {
 			setIsLoadingStaff(true);
 			const response = await staffService.getStaffList({ limit: 100 });
-			
-			if (response && typeof response === 'object') {
-				if ('success' in response && (response as any).success) {
+
+			if (response && typeof response === "object") {
+				if ("success" in response && (response as any).success) {
 					const backendResponse = response as any;
 					const staffData = backendResponse.data;
 					if (Array.isArray(staffData)) {
@@ -210,8 +235,8 @@ export default function UserRolesPermissions() {
 				}
 			}
 		} catch (error: any) {
-			console.error('Error loading staff users:', error);
-			toast.error(error.message || 'Failed to load staff users');
+			console.error("Error loading staff users:", error);
+			toast.error(error.message || "Failed to load staff users");
 		} finally {
 			setIsLoadingStaff(false);
 		}
@@ -236,7 +261,7 @@ export default function UserRolesPermissions() {
 				setPermissionStats(response.data);
 			}
 		} catch (error: any) {
-			console.error('Error loading permission stats:', error);
+			console.error("Error loading permission stats:", error);
 		}
 	};
 
@@ -247,15 +272,15 @@ export default function UserRolesPermissions() {
 			if (response.success && response.data) {
 				setUserPermissions(response.data);
 				// Convert to selected permissions format
-				const perms: Record<string, 'allow' | 'deny' | 'inherit'> = {};
+				const perms: Record<string, "allow" | "deny" | "inherit"> = {};
 				response.data.forEach((perm: UserPermission) => {
 					perms[perm.permissionKey] = perm.permissionValue;
 				});
 				setSelectedUserPermissions(perms);
 			}
 		} catch (error: any) {
-			console.error('Error loading user permissions:', error);
-			toast.error(error.message || 'Failed to load user permissions');
+			console.error("Error loading user permissions:", error);
+			toast.error(error.message || "Failed to load user permissions");
 		} finally {
 			setIsLoadingPermissions(false);
 		}
@@ -272,16 +297,16 @@ export default function UserRolesPermissions() {
 		try {
 			setIsSubmitting(true);
 			const permissions: SetPermissionRequest[] = [];
-			
+
 			// Generate permissions for all categories
-			permissionCategories.forEach(category => {
-				category.permissions.forEach(perm => {
+			permissionCategories.forEach((category) => {
+				category.permissions.forEach((perm) => {
 					const key = `${category.name.toLowerCase()}_${perm}`;
-					const value = selectedUserPermissions[key] || 'inherit';
-					if (value !== 'inherit') {
+					const value = selectedUserPermissions[key] || "inherit";
+					if (value !== "inherit") {
 						permissions.push({
 							permissionKey: key,
-							permissionValue: value
+							permissionValue: value,
 						});
 					}
 				});
@@ -293,18 +318,18 @@ export default function UserRolesPermissions() {
 			setSelectedUserPermissions({});
 			loadPermissionStats();
 		} catch (error: any) {
-			console.error('Error saving user permissions:', error);
-			toast.error(error.message || 'Failed to save user permissions');
+			console.error("Error saving user permissions:", error);
+			toast.error(error.message || "Failed to save user permissions");
 		} finally {
 			setIsSubmitting(false);
 		}
 	};
 
-	const toggleUserPermission = (category: string, permission: string, value: 'allow' | 'deny' | 'inherit') => {
+	const toggleUserPermission = (category: string, permission: string, value: "allow" | "deny" | "inherit") => {
 		const key = `${category}_${permission}`;
-		setSelectedUserPermissions(prev => ({
+		setSelectedUserPermissions((prev) => ({
 			...prev,
-			[key]: value
+			[key]: value,
 		}));
 	};
 
@@ -339,7 +364,7 @@ export default function UserRolesPermissions() {
 		if (roleLower.includes("manager")) return "bg-blue-100 text-blue-800";
 		if (roleLower.includes("member") || roleLower.includes("employee")) return "bg-green-100 text-green-800";
 		if (roleLower.includes("driver")) return "bg-orange-100 text-orange-800";
-				return "bg-gray-100 text-gray-800";
+		return "bg-gray-100 text-gray-800";
 	};
 
 	const handleCreateRole = async () => {
@@ -353,7 +378,7 @@ export default function UserRolesPermissions() {
 			// Convert selected permissions to array format
 			const permissions: string[] = [];
 			Object.entries(selectedPermissions).forEach(([category, perms]) => {
-				perms.forEach(perm => {
+				perms.forEach((perm) => {
 					permissions.push(`${category}_${perm}`);
 				});
 			});
@@ -366,14 +391,14 @@ export default function UserRolesPermissions() {
 			if (response.success) {
 				toast.success(response.message || "Role created successfully");
 				setShowCreateRole(false);
-				setRoleForm({ name: "", description: "", permissions: [], status: "active", notes: "" });
+				setRoleForm({ name: "", description: "", permissions: [], controlPanel: "", status: "active", notes: "" });
 				setSelectedPermissions({});
 				loadRoles();
 			} else {
 				toast.error(response.message || "Failed to create role");
 			}
 		} catch (error: any) {
-			console.error('Error creating role:', error);
+			console.error("Error creating role:", error);
 			toast.error(error.message || "Failed to create role");
 		} finally {
 			setIsSubmitting(false);
@@ -389,14 +414,15 @@ export default function UserRolesPermissions() {
 					name: role.name,
 					description: role.description,
 					permissions: role.permissions || [],
+					controlPanel: role.controlPanel || "",
 					status: role.status,
 					notes: role.notes || "",
 				});
-				
+
 				// Parse permissions back to category format
 				const parsedPerms: Record<string, string[]> = {};
 				(role.permissions || []).forEach((perm: string) => {
-					const [category, action] = perm.split('_');
+					const [category, action] = perm.split("_");
 					if (category && action) {
 						if (!parsedPerms[category]) {
 							parsedPerms[category] = [];
@@ -408,7 +434,7 @@ export default function UserRolesPermissions() {
 				setShowEditRole(roleId);
 			}
 		} catch (error: any) {
-			console.error('Error loading role:', error);
+			console.error("Error loading role:", error);
 			toast.error(error.message || "Failed to load role");
 		}
 	};
@@ -424,7 +450,7 @@ export default function UserRolesPermissions() {
 			// Convert selected permissions to array format
 			const permissions: string[] = [];
 			Object.entries(selectedPermissions).forEach(([category, perms]) => {
-				perms.forEach(perm => {
+				perms.forEach((perm) => {
 					permissions.push(`${category}_${perm}`);
 				});
 			});
@@ -437,22 +463,33 @@ export default function UserRolesPermissions() {
 			if (response.success) {
 				toast.success(response.message || "Role updated successfully");
 				setShowEditRole(null);
-				setRoleForm({ name: "", description: "", permissions: [], status: "active", notes: "" });
+				setRoleForm({ name: "", description: "", permissions: [], controlPanel: "", status: "active", notes: "" });
 				setSelectedPermissions({});
 				loadRoles();
 			} else {
 				toast.error(response.message || "Failed to update role");
 			}
 		} catch (error: any) {
-			console.error('Error updating role:', error);
+			console.error("Error updating role:", error);
 			toast.error(error.message || "Failed to update role");
 		} finally {
 			setIsSubmitting(false);
 		}
 	};
 
-	const handleDeleteRole = async (roleId: number, roleName: string) => {
-		if (!confirm(`Are you sure you want to delete the role "${roleName}"? This action cannot be undone.`)) {
+	const handleDeleteRole = async (roleId: number, roleName: string, role?: Role) => {
+		if (role?.isSystem) {
+			toast.error("System roles cannot be deleted. Deactivate the role instead.");
+			return;
+		}
+		if ((role?.userCount || 0) > 0) {
+			toast.error(
+				`Cannot delete "${roleName}" while ${role?.userCount} staff member(s) are assigned. Reassign users first.`,
+			);
+			return;
+		}
+
+		if (!(await confirm(`Are you sure you want to delete the role "${roleName}"? This action cannot be undone.`))) {
 			return;
 		}
 
@@ -466,7 +503,7 @@ export default function UserRolesPermissions() {
 				toast.error(response.message || "Failed to delete role");
 			}
 		} catch (error: any) {
-			console.error('Error deleting role:', error);
+			console.error("Error deleting role:", error);
 			toast.error(error.message || "Failed to delete role");
 		} finally {
 			setIsDeleting(false);
@@ -474,32 +511,26 @@ export default function UserRolesPermissions() {
 	};
 
 	const togglePermission = (category: string, permission: string) => {
-		setSelectedPermissions(prev => {
+		setSelectedPermissions((prev) => {
 			const categoryPerms = prev[category] || [];
 			const isSelected = categoryPerms.includes(permission);
 			return {
 				...prev,
-				[category]: isSelected
-					? categoryPerms.filter(p => p !== permission)
-					: [...categoryPerms, permission],
+				[category]: isSelected ? categoryPerms.filter((p) => p !== permission) : [...categoryPerms, permission],
 			};
 		});
 	};
 
 	// User selection handlers
 	const toggleUserSelection = (userId: number) => {
-		setSelectedUserIds(prev => 
-			prev.includes(userId)
-				? prev.filter(id => id !== userId)
-				: [...prev, userId]
-		);
+		setSelectedUserIds((prev) => (prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]));
 	};
 
 	const toggleSelectAllUsers = () => {
 		if (selectedUserIds.length === filteredUsers.length) {
 			setSelectedUserIds([]);
 		} else {
-			setSelectedUserIds(filteredUsers.map(user => user.id));
+			setSelectedUserIds(filteredUsers.map((user) => user.id));
 		}
 	};
 
@@ -507,17 +538,22 @@ export default function UserRolesPermissions() {
 	const handleAssignRoleToUser = async (userId: number, newRole: string) => {
 		try {
 			setIsUpdatingUserRole(true);
-			const response = await staffService.updateStaff(userId, { role: newRole as any });
+			const roleRecord = roles.find((r) => r.name === newRole);
+			const updatePayload: { role: any; controlPanel?: string } = { role: newRole as any };
+			if (roleRecord?.controlPanel) {
+				updatePayload.controlPanel = roleRecord.controlPanel;
+			}
+			const response = await staffService.updateStaff(userId, updatePayload);
 			if (response?.success !== false) {
-				toast.success(response?.message || 'Role assigned successfully');
+				toast.success(response?.message || "Role assigned successfully");
 				loadStaffUsers();
 				loadRoles(); // Reload roles to update user counts
 			} else {
-				toast.error(response?.message || 'Failed to assign role');
+				toast.error(response?.message || "Failed to assign role");
 			}
 		} catch (error: any) {
-			console.error('Error assigning role:', error);
-			toast.error(error?.message || 'Failed to assign role');
+			console.error("Error assigning role:", error);
+			toast.error(error?.message || "Failed to assign role");
 		} finally {
 			setIsUpdatingUserRole(false);
 		}
@@ -537,19 +573,22 @@ export default function UserRolesPermissions() {
 
 		try {
 			setIsUpdatingUserRole(true);
-			const updatePromises = selectedUserIds.map(userId =>
-				staffService.updateStaff(userId, { role: bulkAssignRole as any })
-			);
+			const updatePromises = selectedUserIds.map((userId) => {
+				const roleRecord = roles.find((r) => r.name === bulkAssignRole);
+				const payload: { role: any; controlPanel?: string } = { role: bulkAssignRole as any };
+				if (roleRecord?.controlPanel) payload.controlPanel = roleRecord.controlPanel;
+				return staffService.updateStaff(userId, payload);
+			});
 
 			const results = await Promise.allSettled(updatePromises);
-			const successful = results.filter(r => r.status === 'fulfilled').length;
-			const failed = results.filter(r => r.status === 'rejected').length;
+			const successful = results.filter((r) => r.status === "fulfilled").length;
+			const failed = results.filter((r) => r.status === "rejected").length;
 
 			if (successful > 0) {
-				toast.success(`Successfully assigned role to ${successful} user${successful !== 1 ? 's' : ''}`);
+				toast.success(`Successfully assigned role to ${successful} user${successful !== 1 ? "s" : ""}`);
 			}
 			if (failed > 0) {
-				toast.error(`Failed to assign role to ${failed} user${failed !== 1 ? 's' : ''}`);
+				toast.error(`Failed to assign role to ${failed} user${failed !== 1 ? "s" : ""}`);
 			}
 
 			setSelectedUserIds([]);
@@ -558,8 +597,8 @@ export default function UserRolesPermissions() {
 			loadStaffUsers();
 			loadRoles(); // Reload roles to update user counts
 		} catch (error: any) {
-			console.error('Error bulk assigning roles:', error);
-			toast.error(error?.message || 'Failed to assign roles');
+			console.error("Error bulk assigning roles:", error);
+			toast.error(error?.message || "Failed to assign roles");
 		} finally {
 			setIsUpdatingUserRole(false);
 		}
@@ -568,10 +607,10 @@ export default function UserRolesPermissions() {
 	const formatDate = (dateString: string) => {
 		if (!dateString) return "N/A";
 		try {
-			return new Date(dateString).toLocaleDateString('en-US', {
-				year: 'numeric',
-				month: 'short',
-				day: 'numeric',
+			return new Date(dateString).toLocaleDateString("en-US", {
+				year: "numeric",
+				month: "short",
+				day: "numeric",
 			});
 		} catch {
 			return dateString;
@@ -581,19 +620,21 @@ export default function UserRolesPermissions() {
 	const getPermissionDisplay = (permissions: string[]) => {
 		if (!permissions || permissions.length === 0) return "No permissions";
 		const categoryCounts: Record<string, number> = {};
-		permissions.forEach(perm => {
-			const [category] = perm.split('_');
+		permissions.forEach((perm) => {
+			const [category] = perm.split("_");
 			if (category) {
 				categoryCounts[category] = (categoryCounts[category] || 0) + 1;
 			}
 		});
 		const categories = Object.keys(categoryCounts).slice(0, 3);
-		const categoryLabels = categories.map(cat => {
-			const categoryInfo = permissionCategories.find(c => c.name.toLowerCase() === cat.toLowerCase());
+		const categoryLabels = categories.map((cat) => {
+			const categoryInfo = permissionCategories.find((c) => c.name.toLowerCase() === cat.toLowerCase());
 			return categoryInfo?.label || cat.charAt(0).toUpperCase() + cat.slice(1);
 		});
-		return categoryLabels.join(", ") +
-			(Object.keys(categoryCounts).length > 3 ? ` +${Object.keys(categoryCounts).length - 3} more` : "");
+		return (
+			categoryLabels.join(", ") +
+			(Object.keys(categoryCounts).length > 3 ? ` +${Object.keys(categoryCounts).length - 3} more` : "")
+		);
 	};
 
 	return (
@@ -610,7 +651,7 @@ export default function UserRolesPermissions() {
 					<div className="mt-2 p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg">
 						<Text className="text-sm text-blue-900 dark:text-blue-100">
 							<Icon icon="solar:info-circle-bold-duotone" className="inline mr-2 h-4 w-4" />
-							<strong>Note:</strong> Permissions set here control access to pages and features throughout the website. 
+							<strong>Note:</strong> Permissions set here control access to pages and features throughout the website.
 							Users with assigned roles will only see and access pages they have permission for.
 						</Text>
 					</div>
@@ -692,20 +733,21 @@ export default function UserRolesPermissions() {
 								<Icon icon="solar:loading-bold-duotone" className="h-8 w-8 animate-spin" />
 							</div>
 						) : (
-						<div className="overflow-x-auto">
-							<Table>
-								<TableHeader>
-									<TableRow>
-										<TableHead>Role Name</TableHead>
-										<TableHead>Description</TableHead>
-										<TableHead>Users</TableHead>
-										<TableHead>Key Permissions</TableHead>
+							<div className="overflow-x-auto">
+								<Table>
+									<TableHeader>
+										<TableRow>
+											<TableHead>Role Name</TableHead>
+											<TableHead>Portal</TableHead>
+											<TableHead>Description</TableHead>
+											<TableHead>Users</TableHead>
+											<TableHead>Key Permissions</TableHead>
 											<TableHead>Status</TableHead>
-										<TableHead>Created</TableHead>
-										<TableHead>Actions</TableHead>
-									</TableRow>
-								</TableHeader>
-								<TableBody>
+											<TableHead>Created</TableHead>
+											<TableHead>Actions</TableHead>
+										</TableRow>
+									</TableHeader>
+									<TableBody>
 										{roles.length === 0 ? (
 											<TableRow>
 												<TableCell colSpan={7} className="text-center py-8">
@@ -714,61 +756,78 @@ export default function UserRolesPermissions() {
 											</TableRow>
 										) : (
 											roles.map((role) => (
-										<TableRow key={role.id}>
-											<TableCell>
-												<div>
-													<Text className="font-semibold">{role.name}</Text>
-												</div>
-											</TableCell>
-											<TableCell>
-												<Text className="text-muted-foreground">{role.description}</Text>
-											</TableCell>
-											<TableCell>
+												<TableRow key={role.id}>
+													<TableCell>
+														<div>
+															<Text className="font-semibold">{role.name}</Text>
+															{role.isSystem ? (
+																<Badge variant="secondary" className="mt-1">
+																	System Role
+																</Badge>
+															) : null}
+														</div>
+													</TableCell>
+													<TableCell>
+														<Text className="text-sm">{getPortalLabel(role.controlPanel)}</Text>
+													</TableCell>
+													<TableCell>
+														<Text className="text-muted-foreground">{role.description}</Text>
+													</TableCell>
+													<TableCell>
 														<Text className="font-medium">{role.userCount || 0} users</Text>
-											</TableCell>
-											<TableCell>
+													</TableCell>
+													<TableCell>
 														<Text className="text-sm text-muted-foreground">
 															{getPermissionDisplay(role.permissions || [])}
 														</Text>
-											</TableCell>
-											<TableCell>
-														<Badge className={getStatusColor(role.status)}>
-															{role.status}
-														</Badge>
-											</TableCell>
-											<TableCell>
-												<Text variant="body2" className="text-muted-foreground">
+													</TableCell>
+													<TableCell>
+														<Badge className={getStatusColor(role.status)}>{role.status}</Badge>
+													</TableCell>
+													<TableCell>
+														<Text variant="body2" className="text-muted-foreground">
 															{formatDate(role.createdAt)}
-												</Text>
-											</TableCell>
-											<TableCell>
-												<div className="flex items-center gap-2">
-													<Button
-														variant="ghost"
-														size="sm"
-																title="Edit Role"
-																onClick={() => handleEditRole(role.id)}
-													>
-														<Icon icon="solar:pen-bold-duotone" size={16} />
-													</Button>
+														</Text>
+													</TableCell>
+													<TableCell>
+														<div className="flex items-center gap-2">
 															<Button
 																variant="ghost"
 																size="sm"
-																title="Delete"
-																className="text-red-600"
-																onClick={() => handleDeleteRole(role.id, role.name)}
-																disabled={isDeleting}
+																title="Edit Role"
+																onClick={() => handleEditRole(role.id)}
 															>
-														<Icon icon="solar:trash-bin-trash-bold-duotone" size={16} />
-													</Button>
-												</div>
-											</TableCell>
-										</TableRow>
+																<Icon icon="solar:pen-bold-duotone" size={16} />
+															</Button>
+															{!(role.isSystem || (role.userCount || 0) > 0) ? (
+																<Button
+																	variant="ghost"
+																	size="sm"
+																	title="Delete"
+																	className="text-red-600"
+																	onClick={() => handleDeleteRole(role.id, role.name, role)}
+																	disabled={isDeleting}
+																>
+																	<Icon icon="solar:trash-bin-trash-bold-duotone" size={16} />
+																</Button>
+															) : (
+																<Button
+																	variant="ghost"
+																	size="sm"
+																	disabled
+																	title="System roles and assigned roles cannot be deleted"
+																>
+																	<Icon icon="solar:lock-bold-duotone" size={16} />
+																</Button>
+															)}
+														</div>
+													</TableCell>
+												</TableRow>
 											))
 										)}
-								</TableBody>
-							</Table>
-						</div>
+									</TableBody>
+								</Table>
+							</div>
 						)}
 					</CardContent>
 				</Card>
@@ -779,10 +838,10 @@ export default function UserRolesPermissions() {
 				<Card>
 					<CardHeader>
 						<div className="flex items-center justify-between">
-						<CardTitle className="flex items-center gap-2">
-							<Icon icon="solar:users-group-rounded-bold-duotone" size={20} />
-							Users ({filteredUsers.length})
-						</CardTitle>
+							<CardTitle className="flex items-center gap-2">
+								<Icon icon="solar:users-group-rounded-bold-duotone" size={20} />
+								Users ({filteredUsers.length})
+							</CardTitle>
 							{selectedUserIds.length > 0 && (
 								<div className="flex items-center gap-2">
 									<Badge variant="default" className="text-sm">
@@ -797,11 +856,7 @@ export default function UserRolesPermissions() {
 										<Icon icon="solar:shield-user-bold-duotone" size={16} />
 										Assign Role to Selected
 									</Button>
-									<Button
-										variant="ghost"
-										size="sm"
-										onClick={() => setSelectedUserIds([])}
-									>
+									<Button variant="ghost" size="sm" onClick={() => setSelectedUserIds([])}>
 										Clear Selection
 									</Button>
 								</div>
@@ -814,10 +869,10 @@ export default function UserRolesPermissions() {
 								<Icon icon="solar:loading-bold-duotone" className="h-8 w-8 animate-spin" />
 							</div>
 						) : (
-						<div className="overflow-x-auto">
-							<Table>
-								<TableHeader>
-									<TableRow>
+							<div className="overflow-x-auto">
+								<Table>
+									<TableHeader>
+										<TableRow>
 											<TableHead className="w-12">
 												<input
 													type="checkbox"
@@ -826,15 +881,15 @@ export default function UserRolesPermissions() {
 													className="rounded"
 												/>
 											</TableHead>
-										<TableHead>User</TableHead>
-										<TableHead>Role</TableHead>
-										<TableHead>Status</TableHead>
+											<TableHead>User</TableHead>
+											<TableHead>Role</TableHead>
+											<TableHead>Status</TableHead>
 											<TableHead>Department</TableHead>
-										<TableHead>Last Login</TableHead>
-										<TableHead>Actions</TableHead>
-									</TableRow>
-								</TableHeader>
-								<TableBody>
+											<TableHead>Last Login</TableHead>
+											<TableHead>Actions</TableHead>
+										</TableRow>
+									</TableHeader>
+									<TableBody>
 										{filteredUsers.length === 0 ? (
 											<TableRow>
 												<TableCell colSpan={7} className="text-center py-8">
@@ -854,25 +909,26 @@ export default function UserRolesPermissions() {
 																className="rounded"
 															/>
 														</TableCell>
-											<TableCell>
-												<div className="flex items-center gap-3">
-													<Avatar className="h-8 w-8">
+														<TableCell>
+															<div className="flex items-center gap-3">
+																<Avatar className="h-8 w-8">
 																	<AvatarImage src={user.profileImage || user.avatar} />
 																	<AvatarFallback>
-																		{(user.firstName?.[0] || '')}{(user.lastName?.[0] || '')}
+																		{user.firstName?.[0] || ""}
+																		{user.lastName?.[0] || ""}
 																	</AvatarFallback>
-													</Avatar>
-													<div>
+																</Avatar>
+																<div>
 																	<Text className="font-semibold">
 																		{user.firstName} {user.lastName}
 																	</Text>
-														<Text variant="body2" className="text-muted-foreground">
-															{user.email}
-														</Text>
-													</div>
-												</div>
-											</TableCell>
-											<TableCell>
+																	<Text variant="body2" className="text-muted-foreground">
+																		{user.email}
+																	</Text>
+																</div>
+															</div>
+														</TableCell>
+														<TableCell>
 															<Select
 																value={user.role}
 																onValueChange={(value) => handleAssignRoleToUser(user.id, value)}
@@ -882,60 +938,58 @@ export default function UserRolesPermissions() {
 																	<SelectValue />
 																</SelectTrigger>
 																<SelectContent>
-																	{roles.length > 0 ? (
-																		roles.map((role) => (
-																			<SelectItem key={role.id} value={role.name}>
-																				{role.name}
-																			</SelectItem>
-																		))
-																	) : (
-																		!isLoadingRoles && (
-																			<SelectItem value="no-roles" disabled>
-																				No roles available
-																			</SelectItem>
-																		)
-																	)}
+																	{roles.length > 0
+																		? roles.map((role) => (
+																				<SelectItem key={role.id} value={role.name}>
+																					{role.name}
+																				</SelectItem>
+																			))
+																		: !isLoadingRoles && (
+																				<SelectItem value="no-roles" disabled>
+																					No roles available
+																				</SelectItem>
+																			)}
 																</SelectContent>
 															</Select>
-											</TableCell>
-											<TableCell>
-												<Badge className={getStatusColor(user.status)}>{user.status}</Badge>
-											</TableCell>
-											<TableCell>
+														</TableCell>
+														<TableCell>
+															<Badge className={getStatusColor(user.status)}>{user.status}</Badge>
+														</TableCell>
+														<TableCell>
 															<Text className="text-sm">{user.departmentName || user.department || "N/A"}</Text>
-											</TableCell>
-											<TableCell>
-												<Text variant="body2" className="text-muted-foreground">
+														</TableCell>
+														<TableCell>
+															<Text variant="body2" className="text-muted-foreground">
 																{user.lastLogin ? formatDate(user.lastLogin) : "Never"}
-												</Text>
-											</TableCell>
-											<TableCell>
-												<div className="flex items-center gap-2">
-													<Button
-														variant="ghost"
-														size="sm"
-														onClick={() => handleOpenUserPermissions(user.id)}
-														title="Manage Permissions"
-													>
-														<Icon icon="solar:key-bold-duotone" size={16} />
-													</Button>
-													<Button
-														variant="ghost"
-														size="sm"
-														onClick={() => setShowUserDetails(user.id.toString())}
-														title="View Details"
-													>
-														<Icon icon="solar:eye-bold-duotone" size={16} />
-													</Button>
-												</div>
-											</TableCell>
-										</TableRow>
+															</Text>
+														</TableCell>
+														<TableCell>
+															<div className="flex items-center gap-2">
+																<Button
+																	variant="ghost"
+																	size="sm"
+																	onClick={() => handleOpenUserPermissions(user.id)}
+																	title="Manage Permissions"
+																>
+																	<Icon icon="solar:key-bold-duotone" size={16} />
+																</Button>
+																<Button
+																	variant="ghost"
+																	size="sm"
+																	onClick={() => setShowUserDetails(user.id.toString())}
+																	title="View Details"
+																>
+																	<Icon icon="solar:eye-bold-duotone" size={16} />
+																</Button>
+															</div>
+														</TableCell>
+													</TableRow>
 												);
 											})
 										)}
-								</TableBody>
-							</Table>
-						</div>
+									</TableBody>
+								</Table>
+							</div>
 						)}
 					</CardContent>
 				</Card>
@@ -950,7 +1004,7 @@ export default function UserRolesPermissions() {
 							Bulk Assign Role
 						</DialogTitle>
 						<DialogDescription>
-							Assign a role to {selectedUserIds.length} selected user{selectedUserIds.length !== 1 ? 's' : ''}
+							Assign a role to {selectedUserIds.length} selected user{selectedUserIds.length !== 1 ? "s" : ""}
 						</DialogDescription>
 					</DialogHeader>
 					<div className="space-y-4 py-4">
@@ -974,20 +1028,20 @@ export default function UserRolesPermissions() {
 									)}
 								</SelectContent>
 							</Select>
-											</div>
+						</div>
 						<div className="p-3 bg-muted/30 rounded-lg">
 							<Text className="text-sm font-medium mb-2">Selected Users:</Text>
 							<div className="max-h-32 overflow-y-auto space-y-1">
 								{filteredUsers
-									.filter(user => selectedUserIds.includes(user.id))
-									.map(user => (
+									.filter((user) => selectedUserIds.includes(user.id))
+									.map((user) => (
 										<Text key={user.id} className="text-xs text-muted-foreground">
 											• {user.firstName} {user.lastName} ({user.email})
-											</Text>
+										</Text>
 									))}
-											</div>
-										</div>
-									</div>
+							</div>
+						</div>
+					</div>
 					<div className="flex justify-end gap-2">
 						<Button
 							variant="outline"
@@ -999,10 +1053,7 @@ export default function UserRolesPermissions() {
 						>
 							Cancel
 						</Button>
-						<Button
-							onClick={handleBulkAssignRole}
-							disabled={isUpdatingUserRole || !bulkAssignRole}
-						>
+						<Button onClick={handleBulkAssignRole} disabled={isUpdatingUserRole || !bulkAssignRole}>
 							{isUpdatingUserRole ? (
 								<>
 									<Icon icon="solar:loading-bold-duotone" className="mr-2 h-4 w-4 animate-spin" />
@@ -1014,20 +1065,23 @@ export default function UserRolesPermissions() {
 									Assign Role
 								</>
 							)}
-								</Button>
+						</Button>
 					</div>
 				</DialogContent>
 			</Dialog>
 
 			{/* Create/Edit Role Dialog */}
-			<Dialog open={showCreateRole || showEditRole !== null} onOpenChange={(open) => {
-				if (!open) {
-					setShowCreateRole(false);
-					setShowEditRole(null);
-					setRoleForm({ name: "", description: "", permissions: [], status: "active", notes: "" });
-					setSelectedPermissions({});
-				}
-			}}>
+			<Dialog
+				open={showCreateRole || showEditRole !== null}
+				onOpenChange={(open) => {
+					if (!open) {
+						setShowCreateRole(false);
+						setShowEditRole(null);
+						setRoleForm({ name: "", description: "", permissions: [], controlPanel: "", status: "active", notes: "" });
+						setSelectedPermissions({});
+					}
+				}}
+			>
 				<DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
 					<DialogHeader>
 						<DialogTitle>{showEditRole ? "Edit Role" : "Create New Role"}</DialogTitle>
@@ -1036,8 +1090,8 @@ export default function UserRolesPermissions() {
 						</DialogDescription>
 					</DialogHeader>
 					<div className="space-y-6 py-4">
-								<div className="grid grid-cols-2 gap-4">
-									<div>
+						<div className="grid grid-cols-2 gap-4">
+							<div>
 								<Label htmlFor="role-name">Role Name *</Label>
 								<Input
 									id="role-name"
@@ -1045,8 +1099,8 @@ export default function UserRolesPermissions() {
 									onChange={(e) => setRoleForm({ ...roleForm, name: e.target.value })}
 									placeholder="Enter role name"
 								/>
-									</div>
-									<div>
+							</div>
+							<div>
 								<Label htmlFor="role-status">Status</Label>
 								<Select
 									value={roleForm.status}
@@ -1060,9 +1114,9 @@ export default function UserRolesPermissions() {
 										<SelectItem value="inactive">Inactive</SelectItem>
 									</SelectContent>
 								</Select>
-									</div>
-								</div>
-								<div>
+							</div>
+						</div>
+						<div>
 							<Label htmlFor="role-description">Description *</Label>
 							<Textarea
 								id="role-description"
@@ -1071,6 +1125,29 @@ export default function UserRolesPermissions() {
 								placeholder="Enter role description"
 								rows={3}
 							/>
+						</div>
+						<div>
+							<Label htmlFor="role-portal">Assigned Portal</Label>
+							<Select
+								value={roleForm.controlPanel || "__none__"}
+								onValueChange={(value) => setRoleForm({ ...roleForm, controlPanel: value === "__none__" ? "" : value })}
+							>
+								<SelectTrigger id="role-portal">
+									<SelectValue placeholder="Select portal for this role" />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="__none__">No portal assigned</SelectItem>
+									{PORTAL_OPTIONS.map((portal) => (
+										<SelectItem key={portal.value} value={portal.value}>
+											{portal.label}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+							<Text className="text-xs text-muted-foreground mt-1">
+								Staff assigned this role will login to this portal unless they have an individual control panel
+								override.
+							</Text>
 						</div>
 						<div>
 							<Label htmlFor="role-notes">Notes</Label>
@@ -1114,7 +1191,10 @@ export default function UserRolesPermissions() {
 												{category.permissions.map((permission) => {
 													const isSelected = selectedPermissions[categoryKey]?.includes(permission) || false;
 													return (
-														<label key={permission} className="flex items-center gap-2 cursor-pointer hover:bg-muted/50 p-2 rounded transition-colors">
+														<label
+															key={permission}
+															className="flex items-center gap-2 cursor-pointer hover:bg-muted/50 p-2 rounded transition-colors"
+														>
 															<input
 																type="checkbox"
 																checked={isSelected}
@@ -1125,7 +1205,7 @@ export default function UserRolesPermissions() {
 														</label>
 													);
 												})}
-												</div>
+											</div>
 											{/* Quick select all for this category */}
 											<div className="mt-3 pt-3 border-t">
 												<Button
@@ -1134,81 +1214,83 @@ export default function UserRolesPermissions() {
 													size="sm"
 													className="h-7 text-xs"
 													onClick={() => {
-														const allSelected = category.permissions.every(
-															perm => selectedPermissions[categoryKey]?.includes(perm)
+														const allSelected = category.permissions.every((perm) =>
+															selectedPermissions[categoryKey]?.includes(perm),
 														);
 														if (allSelected) {
 															// Deselect all
-															setSelectedPermissions(prev => ({
+															setSelectedPermissions((prev) => ({
 																...prev,
 																[categoryKey]: [],
 															}));
 														} else {
 															// Select all
-															setSelectedPermissions(prev => ({
+															setSelectedPermissions((prev) => ({
 																...prev,
 																[categoryKey]: [...category.permissions],
 															}));
 														}
 													}}
 												>
-													{category.permissions.every(perm => selectedPermissions[categoryKey]?.includes(perm))
+													{category.permissions.every((perm) => selectedPermissions[categoryKey]?.includes(perm))
 														? "Deselect All"
 														: "Select All"}
 												</Button>
 											</div>
-									</div>
+										</div>
 									);
 								})}
-								</div>
+							</div>
 							{/* Summary of selected permissions */}
 							<div className="mt-4 p-3 bg-muted/30 rounded-lg">
 								<Text className="text-sm font-medium mb-2">Selected Permissions Summary:</Text>
 								<div className="flex flex-wrap gap-2">
 									{Object.entries(selectedPermissions).map(([category, perms]) => {
 										if (perms.length === 0) return null;
-										const categoryInfo = permissionCategories.find(c => c.name.toLowerCase() === category);
+										const categoryInfo = permissionCategories.find((c) => c.name.toLowerCase() === category);
 										return (
 											<Badge key={category} variant="default" className="text-xs">
-												{categoryInfo?.label || category}: {perms.length} permission{perms.length !== 1 ? 's' : ''}
+												{categoryInfo?.label || category}: {perms.length} permission{perms.length !== 1 ? "s" : ""}
 											</Badge>
 										);
 									})}
-									{Object.values(selectedPermissions).every(perms => perms.length === 0) && (
+									{Object.values(selectedPermissions).every((perms) => perms.length === 0) && (
 										<Text className="text-xs text-muted-foreground">No permissions selected</Text>
 									)}
 								</div>
 							</div>
 						</div>
-								<div className="flex justify-end gap-2">
+						<div className="flex justify-end gap-2">
 							<Button
 								variant="outline"
 								onClick={() => {
 									setShowCreateRole(false);
 									setShowEditRole(null);
-									setRoleForm({ name: "", description: "", permissions: [], status: "active", notes: "" });
+									setRoleForm({
+										name: "",
+										description: "",
+										permissions: [],
+										controlPanel: "",
+										status: "active",
+										notes: "",
+									});
 									setSelectedPermissions({});
 								}}
 							>
-										Cancel
-									</Button>
-							<Button
-								onClick={showEditRole ? handleUpdateRole : handleCreateRole}
-								disabled={isSubmitting}
-							>
+								Cancel
+							</Button>
+							<Button onClick={showEditRole ? handleUpdateRole : handleCreateRole} disabled={isSubmitting}>
 								{isSubmitting ? (
 									<>
 										<Icon icon="solar:loading-bold-duotone" className="mr-2 h-4 w-4 animate-spin" />
 										{showEditRole ? "Updating..." : "Creating..."}
 									</>
 								) : (
-									<>
-										{showEditRole ? "Update Role" : "Create Role"}
-									</>
+									<>{showEditRole ? "Update Role" : "Create Role"}</>
 								)}
 							</Button>
-								</div>
-							</div>
+						</div>
+					</div>
 				</DialogContent>
 			</Dialog>
 
@@ -1225,9 +1307,9 @@ export default function UserRolesPermissions() {
 						<div className="mb-4 p-4 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg">
 							<Text className="text-sm text-blue-900 dark:text-blue-100">
 								<Icon icon="solar:info-circle-bold-duotone" className="inline mr-2 h-4 w-4" />
-								<strong>Individual User Permissions:</strong> Assign specific permissions directly to users. 
-								These permissions override role-based permissions. Select a user from the Users tab and click 
-								the key icon to manage their individual permissions.
+								<strong>Individual User Permissions:</strong> Assign specific permissions directly to users. These
+								permissions override role-based permissions. Select a user from the Users tab and click the key icon to
+								manage their individual permissions.
 							</Text>
 						</div>
 						<div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
@@ -1286,19 +1368,25 @@ export default function UserRolesPermissions() {
 			)}
 
 			{/* User Permissions Dialog */}
-			<Dialog open={showUserPermissionsDialog !== null} onOpenChange={(open) => {
-				if (!open) {
-					setShowUserPermissionsDialog(null);
-					setSelectedUserPermissions({});
-					setUserPermissions([]);
-				}
-			}}>
+			<Dialog
+				open={showUserPermissionsDialog !== null}
+				onOpenChange={(open) => {
+					if (!open) {
+						setShowUserPermissionsDialog(null);
+						setSelectedUserPermissions({});
+						setUserPermissions([]);
+					}
+				}}
+			>
 				<DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
 					<DialogHeader>
 						<DialogTitle className="flex items-center gap-2">
 							<Icon icon="solar:key-bold-duotone" size={20} />
-							{showUserPermissionsDialog && filteredUsers.find(u => u.id === showUserPermissionsDialog) && (
-								<>Manage Permissions for {filteredUsers.find(u => u.id === showUserPermissionsDialog)?.firstName} {filteredUsers.find(u => u.id === showUserPermissionsDialog)?.lastName}</>
+							{showUserPermissionsDialog && filteredUsers.find((u) => u.id === showUserPermissionsDialog) && (
+								<>
+									Manage Permissions for {filteredUsers.find((u) => u.id === showUserPermissionsDialog)?.firstName}{" "}
+									{filteredUsers.find((u) => u.id === showUserPermissionsDialog)?.lastName}
+								</>
 							)}
 						</DialogTitle>
 						<DialogDescription>
@@ -1337,35 +1425,35 @@ export default function UserRolesPermissions() {
 											<div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
 												{category.permissions.map((permission) => {
 													const key = `${categoryKey}_${permission}`;
-													const currentValue = selectedUserPermissions[key] || 'inherit';
+													const currentValue = selectedUserPermissions[key] || "inherit";
 													return (
 														<div key={permission} className="flex flex-col gap-1">
 															<Text className="text-sm font-medium capitalize mb-1">{permission}</Text>
 															<div className="flex gap-1">
 																<Button
 																	type="button"
-																	variant={currentValue === 'allow' ? 'default' : 'outline'}
+																	variant={currentValue === "allow" ? "default" : "outline"}
 																	size="sm"
 																	className="flex-1 h-7 text-xs"
-																	onClick={() => toggleUserPermission(categoryKey, permission, 'allow')}
+																	onClick={() => toggleUserPermission(categoryKey, permission, "allow")}
 																>
 																	Allow
 																</Button>
 																<Button
 																	type="button"
-																	variant={currentValue === 'deny' ? 'destructive' : 'outline'}
+																	variant={currentValue === "deny" ? "destructive" : "outline"}
 																	size="sm"
 																	className="flex-1 h-7 text-xs"
-																	onClick={() => toggleUserPermission(categoryKey, permission, 'deny')}
+																	onClick={() => toggleUserPermission(categoryKey, permission, "deny")}
 																>
 																	Deny
 																</Button>
 																<Button
 																	type="button"
-																	variant={currentValue === 'inherit' ? 'secondary' : 'outline'}
+																	variant={currentValue === "inherit" ? "secondary" : "outline"}
 																	size="sm"
 																	className="flex-1 h-7 text-xs"
-																	onClick={() => toggleUserPermission(categoryKey, permission, 'inherit')}
+																	onClick={() => toggleUserPermission(categoryKey, permission, "inherit")}
 																>
 																	Inherit
 																</Button>
@@ -1391,10 +1479,7 @@ export default function UserRolesPermissions() {
 							>
 								Cancel
 							</Button>
-							<Button
-								onClick={handleSaveUserPermissions}
-								disabled={isSubmitting || isLoadingPermissions}
-							>
+							<Button onClick={handleSaveUserPermissions} disabled={isSubmitting || isLoadingPermissions}>
 								{isSubmitting ? (
 									<>
 										<Icon icon="solar:loading-bold-duotone" className="mr-2 h-4 w-4 animate-spin" />

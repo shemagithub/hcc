@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router";
 import { Icon } from "@/components/icon";
 import { Badge } from "@/ui/badge";
@@ -17,42 +17,42 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { toast } from "sonner";
 import opportunityService, { type Opportunity as OpportunityType } from "@/api/services/opportunityService";
 import { useStaffInfo } from "@/store/staffStore";
+import { CountryDisplay } from "@/components/country-select";
+import {
+	OPPORTUNITY_DECISIONS,
+	OPPORTUNITY_URGENCY_LEVELS,
+	getDecisionBadgeVariant,
+	getDecisionLabel,
+	getUrgencyBadgeVariant,
+	getUrgencyLabel,
+} from "@/constants/opportunity-options";
+import { useConfirm } from "@/components/confirm-dialog";
+import { PIPELINE_STAGE_LABELS } from "@/constants/opportunity-pipeline";
+import { useOpportunityPipelineActions } from "@/hooks/use-opportunity-pipeline-actions";
+import {
+	getActivePipelineStage,
+	getOpportunityRowHoverCellClass,
+	getOpportunityRowKey,
+	isInEOIStage,
+	isInProposalStage,
+	opportunityActionCellClass,
+	opportunityPipelineBadgeClass,
+} from "@/utils/opportunity-pipeline";
+import { cn } from "@/utils";
 
 // Use the Opportunity type from the service
 type Opportunity = OpportunityType;
 
-const statusColors = {
-	open: "default",
-	qualified: "secondary",
-	proposal: "warning",
-	won: "success",
-	lost: "destructive",
-} as const;
-
-const urgencyColors = {
-	low: "secondary",
-	medium: "default",
-	high: "warning",
-	critical: "destructive",
-} as const;
-
-const decisionColors = {
-	pending: "secondary",
-	approved: "success",
-	rejected: "destructive",
-	under_review: "warning",
-	cancelled: "outline",
-} as const;
-
-
 export default function FinanceProjectOpportunitiesPage() {
 	const navigate = useNavigate();
+	const { confirm } = useConfirm();
 	const staffInfo = useStaffInfo();
 	const [searchTerm, setSearchTerm] = useState("");
-	const [statusFilter, setStatusFilter] = useState<string>("all");
+	const [urgencyFilter, setUrgencyFilter] = useState<string>("all");
 	const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [isDeleting, setIsDeleting] = useState(false);
+	const [hoveredRowId, setHoveredRowId] = useState<string | null>(null);
 	const [stats, setStats] = useState({
 		total: 0,
 		totalValue: 0,
@@ -63,17 +63,13 @@ export default function FinanceProjectOpportunitiesPage() {
 		won: 0,
 		lost: 0,
 	});
-	
+
 	// Check if user has SuperAdmin or Finance role
 	const userRole = (staffInfo?.role || "").toLowerCase();
 	const shouldIncludeAll = userRole === "superadmin" || userRole === "finance";
-	
-	// Fetch opportunities on component mount
-	useEffect(() => {
-		loadOpportunities();
-	}, [statusFilter, searchTerm, shouldIncludeAll]);
 
-	const loadOpportunities = async () => {
+	// Fetch opportunities on component mount
+	const loadOpportunities = useCallback(async () => {
 		try {
 			setIsLoading(true);
 			const params: any = {
@@ -81,58 +77,62 @@ export default function FinanceProjectOpportunitiesPage() {
 				limit: 100,
 			};
 
-			if (statusFilter !== "all") {
-				params.status = statusFilter;
+			if (urgencyFilter !== "all") {
+				params.urgency = urgencyFilter;
 			}
 
 			if (searchTerm) {
 				params.search = searchTerm;
 			}
 
-			// Include all opportunities for SuperAdmin and Finance roles
 			if (shouldIncludeAll) {
 				params.includeAll = true;
 			}
 
 			const response = await opportunityService.getOpportunities(params);
-			// API response structure: { success: true, data: Opportunity[], pagination: {...}, stats: {...} }
 			let opportunitiesData: Opportunity[] = [];
-			
+
 			if (response?.data && Array.isArray(response.data)) {
 				opportunitiesData = response.data;
 			} else if (Array.isArray(response)) {
 				opportunitiesData = response;
 			}
 			setOpportunities(opportunitiesData);
-			
-			// Handle stats from response
+
 			if (response?.stats) {
 				setStats(response.stats);
 			}
 		} catch (error: any) {
 			console.error("Error loading opportunities:", error);
-			// Check if it's an authentication error
-			if (error.response?.status === 401 || error.message?.includes('Authentication')) {
+			if (error.response?.status === 401 || error.message?.includes("Authentication")) {
 				toast.error("Please sign in to view opportunities");
 			} else {
-			toast.error(error.message || "Failed to load opportunities");
+				toast.error(error.message || "Failed to load opportunities");
 			}
 			setOpportunities([]);
 		} finally {
 			setIsLoading(false);
 		}
-	};
+	}, [urgencyFilter, searchTerm, shouldIncludeAll]);
 
-	const filteredOpportunities = Array.isArray(opportunities) ? opportunities.filter((opp) => {
-		if (!searchTerm) return true;
-		const searchLower = searchTerm.toLowerCase();
-		return (
-			opp.name?.toLowerCase().includes(searchLower) ||
-			opp.client?.toLowerCase().includes(searchLower) ||
-			opp.department?.toLowerCase().includes(searchLower) ||
-			opp.country?.toLowerCase().includes(searchLower)
-		);
-	}) : [];
+	const { pipelineLoadingId, handleEOIAction, handleProposalAction } = useOpportunityPipelineActions(loadOpportunities);
+
+	useEffect(() => {
+		loadOpportunities();
+	}, [loadOpportunities]);
+
+	const filteredOpportunities = Array.isArray(opportunities)
+		? opportunities.filter((opp) => {
+				if (!searchTerm) return true;
+				const searchLower = searchTerm.toLowerCase();
+				return (
+					opp.name?.toLowerCase().includes(searchLower) ||
+					opp.client?.toLowerCase().includes(searchLower) ||
+					opp.department?.toLowerCase().includes(searchLower) ||
+					opp.country?.toLowerCase().includes(searchLower)
+				);
+			})
+		: [];
 
 	const totalValue = stats.totalValue || 0;
 	const weightedValue = stats.weightedValue || 0;
@@ -148,37 +148,37 @@ export default function FinanceProjectOpportunitiesPage() {
 	const handleViewFile = (fileName: string, fileType?: string) => {
 		// Check if the file is a URL or base64 data
 		let fileUrl = fileName;
-		let fileTypeToUse = fileType || 'application/pdf';
+		let fileTypeToUse = fileType || "application/pdf";
 
 		// MIME type mapping for common file extensions
 		const getMimeTypeFromExtension = (filename: string): string => {
-			const ext = filename.split('.').pop()?.toLowerCase();
+			const ext = filename.split(".").pop()?.toLowerCase();
 			const mimeTypes: Record<string, string> = {
-				pdf: 'application/pdf',
-				jpg: 'image/jpeg',
-				jpeg: 'image/jpeg',
-				png: 'image/png',
-				gif: 'image/gif',
-				webp: 'image/webp',
-				svg: 'image/svg+xml',
-				doc: 'application/msword',
-				docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-				xls: 'application/vnd.ms-excel',
-				xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-				txt: 'text/plain',
-				csv: 'text/csv',
-				html: 'text/html',
-				xml: 'application/xml',
-				json: 'application/json',
+				pdf: "application/pdf",
+				jpg: "image/jpeg",
+				jpeg: "image/jpeg",
+				png: "image/png",
+				gif: "image/gif",
+				webp: "image/webp",
+				svg: "image/svg+xml",
+				doc: "application/msword",
+				docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+				xls: "application/vnd.ms-excel",
+				xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+				txt: "text/plain",
+				csv: "text/csv",
+				html: "text/html",
+				xml: "application/xml",
+				json: "application/json",
 			};
-			return ext ? (mimeTypes[ext] || 'application/octet-stream') : 'application/octet-stream';
+			return ext ? mimeTypes[ext] || "application/octet-stream" : "application/octet-stream";
 		};
 
 		// If it's a base64 data URL, use it directly
-		if (fileName.startsWith('data:')) {
+		if (fileName.startsWith("data:")) {
 			fileUrl = fileName;
-			fileTypeToUse = fileName.split(';')[0].split(':')[1];
-		} else if (fileName.startsWith('http://') || fileName.startsWith('https://')) {
+			fileTypeToUse = fileName.split(";")[0].split(":")[1];
+		} else if (fileName.startsWith("http://") || fileName.startsWith("https://")) {
 			// If it's a full URL, use it directly
 			fileUrl = fileName;
 			// Determine file type from URL extension if not provided
@@ -196,19 +196,21 @@ export default function FinanceProjectOpportunitiesPage() {
 		}
 
 		// Navigate to the document viewer page - use finance-project route
-		const fileNameForUrl = fileName.split('/').pop() || fileName;
+		const fileNameForUrl = fileName.split("/").pop() || fileName;
 		const params = new URLSearchParams({
 			url: encodeURIComponent(fileUrl),
 			name: encodeURIComponent(fileNameForUrl),
 			type: encodeURIComponent(fileTypeToUse),
 		});
-		navigate(`/finance-project/opportunities/document-viewer/${encodeURIComponent(fileNameForUrl)}?${params.toString()}`);
+		navigate(
+			`/finance-project/opportunities/document-viewer/${encodeURIComponent(fileNameForUrl)}?${params.toString()}`,
+		);
 	};
 
 	const handleDownloadFile = async (fileName: string, fileUrl: string) => {
 		try {
 			// Create a temporary anchor element to trigger download
-			const link = document.createElement('a');
+			const link = document.createElement("a");
 			link.href = fileUrl;
 			link.download = fileName;
 			document.body.appendChild(link);
@@ -217,11 +219,10 @@ export default function FinanceProjectOpportunitiesPage() {
 
 			toast.success(`Downloading ${fileName}...`);
 		} catch (error) {
-			console.error('Error downloading file:', error);
-			toast.error('Failed to download file');
+			console.error("Error downloading file:", error);
+			toast.error("Failed to download file");
 		}
 	};
-
 
 	const handleViewOpportunity = (opportunity: Opportunity) => {
 		// Use database ID if available, otherwise use opportunity_id
@@ -244,22 +245,22 @@ export default function FinanceProjectOpportunitiesPage() {
 		navigate(`/finance-project/opportunities/${idToUse}?tab=update`);
 	};
 
-
 	const handleDeleteOpportunity = async (opportunity: Opportunity) => {
-		if (confirm(`Are you sure you want to delete "${opportunity.name}"?`)) {
-			try {
-				setIsDeleting(true);
-				// Use dbId if available, otherwise use id
-				const idToUse = opportunity.dbId || opportunity.id;
-				const response = await opportunityService.deleteOpportunity(idToUse);
-				toast.success(response?.message || "Opportunity deleted successfully");
-				await loadOpportunities();
-			} catch (error: any) {
-				console.error("Error deleting opportunity:", error);
-				toast.error(error.message || "Failed to delete opportunity");
-			} finally {
-				setIsDeleting(false);
-			}
+		if (!(await confirm(`Are you sure you want to delete "${opportunity.name}"?`))) {
+			return;
+		}
+		try {
+			setIsDeleting(true);
+			// Use dbId if available, otherwise use id
+			const idToUse = opportunity.dbId || opportunity.id;
+			const response = await opportunityService.deleteOpportunity(idToUse);
+			toast.success(response?.message || "Opportunity deleted successfully");
+			await loadOpportunities();
+		} catch (error: any) {
+			console.error("Error deleting opportunity:", error);
+			toast.error(error.message || "Failed to delete opportunity");
+		} finally {
+			setIsDeleting(false);
 		}
 	};
 
@@ -318,7 +319,9 @@ export default function FinanceProjectOpportunitiesPage() {
 						<div className="text-2xl font-bold">
 							{stats.total > 0 ? Math.round((stats.won / stats.total) * 100) : 0}%
 						</div>
-						<p className="text-xs text-muted-foreground">{stats.won} won / {stats.total} total</p>
+						<p className="text-xs text-muted-foreground">
+							{stats.won} won / {stats.total} total
+						</p>
 					</CardContent>
 				</Card>
 			</div>
@@ -337,17 +340,17 @@ export default function FinanceProjectOpportunitiesPage() {
 							onChange={(e) => setSearchTerm(e.target.value)}
 							className="max-w-sm"
 						/>
-						<Select value={statusFilter} onValueChange={setStatusFilter}>
-							<SelectTrigger className="w-[180px]">
-								<SelectValue placeholder="Filter by status" />
+						<Select value={urgencyFilter} onValueChange={setUrgencyFilter}>
+							<SelectTrigger className="w-[200px]">
+								<SelectValue placeholder="Filter by urgency" />
 							</SelectTrigger>
 							<SelectContent>
-								<SelectItem value="all">All Status</SelectItem>
-								<SelectItem value="open">Open</SelectItem>
-								<SelectItem value="qualified">Qualified</SelectItem>
-								<SelectItem value="proposal">Proposal</SelectItem>
-								<SelectItem value="won">Won</SelectItem>
-								<SelectItem value="lost">Lost</SelectItem>
+								<SelectItem value="all">All Urgency</SelectItem>
+								{OPPORTUNITY_URGENCY_LEVELS.map((item) => (
+									<SelectItem key={item.value} value={item.value}>
+										{item.label}
+									</SelectItem>
+								))}
 							</SelectContent>
 						</Select>
 					</div>
@@ -362,9 +365,8 @@ export default function FinanceProjectOpportunitiesPage() {
 								<TableHead>Contact</TableHead>
 								<TableHead>Value</TableHead>
 								<TableHead>Currency</TableHead>
-								<TableHead>Status</TableHead>
-								<TableHead>Decision</TableHead>
 								<TableHead>Urgency</TableHead>
+								<TableHead>Decision</TableHead>
 								<TableHead>Win Probability</TableHead>
 								<TableHead>Expected Close</TableHead>
 								<TableHead>Assigned To</TableHead>
@@ -374,7 +376,7 @@ export default function FinanceProjectOpportunitiesPage() {
 						<TableBody>
 							{isLoading ? (
 								<TableRow>
-									<TableCell colSpan={14} className="text-center py-8">
+									<TableCell colSpan={13} className="text-center py-8">
 										Loading opportunities...
 									</TableCell>
 								</TableRow>
@@ -385,97 +387,146 @@ export default function FinanceProjectOpportunitiesPage() {
 									</TableCell>
 								</TableRow>
 							) : (
-								filteredOpportunities.map((opportunity) => (
-								<TableRow key={opportunity.id}>
-									<TableCell>
-										<div>
-											<div className="font-medium">{opportunity.name}</div>
-											<div className="text-sm text-muted-foreground">{opportunity.id}</div>
-											<div className="text-xs text-muted-foreground">{opportunity.legalEntity}</div>
-										</div>
-									</TableCell>
-									<TableCell>
-										<Badge variant="outline">{opportunity.department}</Badge>
-									</TableCell>
-									<TableCell>{opportunity.country}</TableCell>
-									<TableCell>{opportunity.client}</TableCell>
-									<TableCell>{opportunity.contact}</TableCell>
-									<TableCell className="font-medium">{formatCurrency(opportunity.value || 0)}</TableCell>
-									<TableCell>{opportunity.bidCurrency}</TableCell>
-									<TableCell>
-										<Badge variant={statusColors[opportunity.status]}>
-											{opportunity.status.charAt(0).toUpperCase() + opportunity.status.slice(1)}
-										</Badge>
-									</TableCell>
-									<TableCell>
-										<Badge variant={decisionColors[opportunity.decision]}>
-											{opportunity.decision.charAt(0).toUpperCase() + opportunity.decision.slice(1).replace("_", " ")}
-										</Badge>
-									</TableCell>
-									<TableCell>
-										<Badge variant={urgencyColors[opportunity.urgency]}>
-											{opportunity.urgency.charAt(0).toUpperCase() + opportunity.urgency.slice(1)}
-										</Badge>
-									</TableCell>
-									<TableCell>
-										<div className="flex items-center space-x-2">
-											<div className="w-16 bg-secondary rounded-full h-2">
-												<div
-													className="bg-primary h-2 rounded-full"
-													style={{ width: `${opportunity.winProbability}%` }}
-												/>
-											</div>
-											<span className="text-sm">{opportunity.winProbability}%</span>
-										</div>
-									</TableCell>
-									<TableCell>{opportunity.expectedCloseDate || "-"}</TableCell>
-									<TableCell>
-										{opportunity.assignedTo ? (
-											<div className="flex flex-wrap gap-1">
-												{opportunity.assignedTo.split(",").map((email, idx) => (
-													<Badge key={idx} variant="secondary" className="text-xs">
-														{email.trim()}
-													</Badge>
-												))}
-											</div>
-										) : (
-											"-"
-										)}
-									</TableCell>
-									<TableCell>
-										<DropdownMenu>
-											<DropdownMenuTrigger asChild>
-												<Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-													<Icon icon="solar:menu-dots-bold-duotone" className="h-4 w-4" />
-												</Button>
-											</DropdownMenuTrigger>
-											<DropdownMenuContent align="end" className="w-48">
-												<DropdownMenuItem onClick={() => handleViewOpportunity(opportunity)}>
-													<Icon icon="solar:eye-bold-duotone" className="mr-2 h-4 w-4" />
-													View Details
-												</DropdownMenuItem>
-												<DropdownMenuItem onClick={() => handleDiscussionOpportunity(opportunity)}>
-													<Icon icon="solar:chat-round-bold-duotone" className="mr-2 h-4 w-4" />
-													Discussion
-												</DropdownMenuItem>
-												<DropdownMenuItem onClick={() => handleUpdateOpportunity(opportunity)}>
-													<Icon icon="solar:edit-bold-duotone" className="mr-2 h-4 w-4" />
-													Update
-												</DropdownMenuItem>
-												<DropdownMenuSeparator />
-												<DropdownMenuItem
-													onClick={() => handleDeleteOpportunity(opportunity)}
-													className="text-destructive focus:text-destructive"
-													disabled={isDeleting}
-												>
-													<Icon icon="solar:trash-bin-trash-bold-duotone" className="mr-2 h-4 w-4" />
-													{isDeleting ? "Deleting..." : "Delete"}
-												</DropdownMenuItem>
-											</DropdownMenuContent>
-										</DropdownMenu>
-									</TableCell>
-								</TableRow>
-							))
+								filteredOpportunities.map((opportunity) => {
+									const rowKey = getOpportunityRowKey(opportunity);
+									const pipelineStage = getActivePipelineStage(opportunity);
+									const showEoiAction = !isInEOIStage(opportunity);
+									const showProposalAction = !isInProposalStage(opportunity);
+									const isHovered = hoveredRowId === rowKey;
+									const isPipelineLoading = pipelineLoadingId === rowKey;
+									const hoverCellClass = getOpportunityRowHoverCellClass(pipelineStage);
+
+									return (
+										<TableRow
+											key={rowKey}
+											className={cn(
+												"group hover:bg-transparent relative",
+												pipelineStage && isHovered && "shadow-[inset_4px_0_0_0_rgb(34,197,94)]",
+											)}
+											onMouseEnter={() => setHoveredRowId(rowKey)}
+											onMouseLeave={() => setHoveredRowId(null)}
+										>
+											<TableCell className={hoverCellClass}>
+												<div className="flex items-start gap-3">
+													{pipelineStage && isHovered ? (
+														<Badge className={cn("shrink-0", opportunityPipelineBadgeClass)}>
+															{PIPELINE_STAGE_LABELS[pipelineStage]}
+														</Badge>
+													) : null}
+													<div>
+														<div className="font-medium">{opportunity.name}</div>
+														<div className="text-sm text-muted-foreground">{opportunity.id}</div>
+														<div className="text-xs text-muted-foreground">{opportunity.legalEntity}</div>
+													</div>
+												</div>
+											</TableCell>
+											<TableCell className={hoverCellClass}>
+												<Badge variant="outline">{opportunity.department}</Badge>
+											</TableCell>
+											<TableCell className={hoverCellClass}>
+												<CountryDisplay value={opportunity.country} />
+											</TableCell>
+											<TableCell className={hoverCellClass}>{opportunity.client}</TableCell>
+											<TableCell className={hoverCellClass}>{opportunity.contact}</TableCell>
+											<TableCell className={cn("font-medium", hoverCellClass)}>
+												{formatCurrency(opportunity.value || 0)}
+											</TableCell>
+											<TableCell className={hoverCellClass}>{opportunity.bidCurrency}</TableCell>
+											<TableCell className={hoverCellClass}>
+												<Badge variant={getUrgencyBadgeVariant(opportunity.urgency)}>
+													{getUrgencyLabel(opportunity.urgency)}
+												</Badge>
+											</TableCell>
+											<TableCell className={hoverCellClass}>
+												<Badge variant={getDecisionBadgeVariant(opportunity.decision)}>
+													{getDecisionLabel(opportunity.decision)}
+												</Badge>
+											</TableCell>
+											<TableCell className={hoverCellClass}>
+												<div className="flex items-center space-x-2">
+													<div className="w-16 bg-secondary rounded-full h-2">
+														<div
+															className="bg-primary h-2 rounded-full"
+															style={{ width: `${opportunity.winProbability}%` }}
+														/>
+													</div>
+													<span className="text-sm">{opportunity.winProbability}%</span>
+												</div>
+											</TableCell>
+											<TableCell className={hoverCellClass}>{opportunity.expectedCloseDate || "-"}</TableCell>
+											<TableCell className={hoverCellClass}>
+												{opportunity.assignedTo ? (
+													<div className="flex flex-wrap gap-1">
+														{opportunity.assignedTo.split(",").map((email, idx) => (
+															<Badge key={idx} variant="secondary" className="text-xs">
+																{email.trim()}
+															</Badge>
+														))}
+													</div>
+												) : (
+													"-"
+												)}
+											</TableCell>
+											<TableCell className={opportunityActionCellClass}>
+												<DropdownMenu>
+													<DropdownMenuTrigger asChild>
+														<Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+															<Icon icon="solar:menu-dots-bold-duotone" className="h-4 w-4" />
+														</Button>
+													</DropdownMenuTrigger>
+													<DropdownMenuContent align="end" className="w-56">
+														<DropdownMenuItem onClick={() => handleViewOpportunity(opportunity)}>
+															<Icon icon="solar:eye-bold-duotone" className="mr-2 h-4 w-4" />
+															View Details
+														</DropdownMenuItem>
+														<DropdownMenuItem onClick={() => handleDiscussionOpportunity(opportunity)}>
+															<Icon icon="solar:chat-round-bold-duotone" className="mr-2 h-4 w-4" />
+															Discussion
+														</DropdownMenuItem>
+														<DropdownMenuItem onClick={() => handleUpdateOpportunity(opportunity)}>
+															<Icon icon="solar:edit-bold-duotone" className="mr-2 h-4 w-4" />
+															Update
+														</DropdownMenuItem>
+														{(showEoiAction || showProposalAction) && (
+															<>
+																<DropdownMenuSeparator />
+																{showEoiAction ? (
+																	<DropdownMenuItem
+																		onClick={() => handleEOIAction(opportunity)}
+																		disabled={isPipelineLoading}
+																	>
+																		<Icon icon="solar:document-text-bold-duotone" className="mr-2 h-4 w-4" />
+																		{isPipelineLoading
+																			? "Creating Expression of Interest..."
+																			: "Expression of Interest"}
+																	</DropdownMenuItem>
+																) : null}
+																{showProposalAction ? (
+																	<DropdownMenuItem
+																		onClick={() => handleProposalAction(opportunity)}
+																		disabled={isPipelineLoading}
+																	>
+																		<Icon icon="solar:document-add-bold-duotone" className="mr-2 h-4 w-4" />
+																		{isPipelineLoading ? "Creating Proposal..." : "Proposal"}
+																	</DropdownMenuItem>
+																) : null}
+															</>
+														)}
+														<DropdownMenuSeparator />
+														<DropdownMenuItem
+															onClick={() => handleDeleteOpportunity(opportunity)}
+															className="text-destructive focus:text-destructive"
+															disabled={isDeleting}
+														>
+															<Icon icon="solar:trash-bin-trash-bold-duotone" className="mr-2 h-4 w-4" />
+															{isDeleting ? "Deleting..." : "Delete"}
+														</DropdownMenuItem>
+													</DropdownMenuContent>
+												</DropdownMenu>
+											</TableCell>
+										</TableRow>
+									);
+								})
 							)}
 						</TableBody>
 					</Table>

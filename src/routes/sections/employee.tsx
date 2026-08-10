@@ -35,6 +35,7 @@ export const employeeRoutes: RouteObject[] = [
 			{ path: "requests/:id", element: Component("/pages/employee/requests/[id]") },
 			{ path: "leave", element: Component("/pages/employee/leave") },
 			{ path: "leave/request", element: Component("/pages/employee/leave/request") },
+			{ path: "leave/manage", element: Component("/pages/leave/manage") },
 			{ path: "leave/:id", element: Component("/pages/employee/leave/[id]") },
 			// Resources
 			{ path: "documents", element: Component("/pages/employee/documents") },

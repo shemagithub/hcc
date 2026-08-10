@@ -44,6 +44,16 @@ export const teamSkillsNavData = [
 				path: "/team-skills/availability",
 				icon: <Icon icon="solar:calendar-bold-duotone" size="24" />,
 			},
+			{
+				title: "Leave Management",
+				path: "/team-skills/leave/manage",
+				icon: <Icon icon="solar:calendar-mark-bold-duotone" size="24" />,
+			},
+			{
+				title: "My Leave",
+				path: "/team-skills/leave",
+				icon: <Icon icon="solar:calendar-bold-duotone" size="24" />,
+			},
 		],
 	},
 	{
@@ -67,7 +77,7 @@ export const teamSkillsNavData = [
 		],
 	},
 	{
-		name: "sys.nav.projects",
+		name: "sys.nav.projects_section",
 		items: [
 			{
 				title: "My Assigned Projects",
@@ -109,7 +119,7 @@ export const teamSkillsNavData = [
 		],
 	},
 	{
-		name: "sys.nav.reports",
+		name: "sys.nav.reports_section",
 		items: [
 			{
 				title: "Reports",
@@ -144,7 +154,7 @@ export const teamSkillsNavData = [
 		],
 	},
 	{
-		name: "sys.nav.collaboration",
+		name: "sys.nav.collaboration_section",
 		items: [
 			{
 				title: "Messenger",

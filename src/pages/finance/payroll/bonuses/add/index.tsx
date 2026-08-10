@@ -87,9 +87,7 @@ export default function AddBonusPage() {
 			<div className="flex items-center justify-between">
 				<div>
 					<h1 className="text-3xl font-bold text-gray-900">Add Bonus</h1>
-					<Text className="text-gray-600 mt-1">
-						Create a new staff bonus
-					</Text>
+					<Text className="text-gray-600 mt-1">Create a new staff bonus</Text>
 				</div>
 				<Button variant="outline" onClick={() => navigate("/finance/payroll/bonuses")}>
 					<Icon icon="solar:arrow-left-bold-duotone" size={18} className="mr-2" />
@@ -119,11 +117,13 @@ export default function AddBonusPage() {
 										<SelectValue placeholder="Select staff member" />
 									</SelectTrigger>
 									<SelectContent>
-										{staff.map((s) => (
-											<SelectItem key={s.id} value={s.id?.toString() || ""}>
-												{s.firstName} {s.lastName} - {s.position}
-											</SelectItem>
-										))}
+										{staff
+											.filter((member) => member.id)
+											.map((member) => (
+												<SelectItem key={member.id} value={String(member.id)}>
+													{member.firstName} {member.lastName} - {member.position}
+												</SelectItem>
+											))}
 									</SelectContent>
 								</Select>
 							</div>
@@ -235,21 +235,27 @@ export default function AddBonusPage() {
 						</CardHeader>
 						<CardContent className="space-y-4">
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Staff Member</Text>
+								<Text variant="body2" className="text-gray-600">
+									Staff Member
+								</Text>
 								<Text className="font-semibold">
-									{staff.find(s => s.id === formData.staffId) 
-										? `${staff.find(s => s.id === formData.staffId)?.firstName} ${staff.find(s => s.id === formData.staffId)?.lastName}`
+									{staff.find((s) => s.id === formData.staffId)
+										? `${staff.find((s) => s.id === formData.staffId)?.firstName} ${staff.find((s) => s.id === formData.staffId)?.lastName}`
 										: "Not selected"}
 								</Text>
 							</div>
 
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Bonus Type</Text>
+								<Text variant="body2" className="text-gray-600">
+									Bonus Type
+								</Text>
 								<Text className="font-semibold capitalize">{formData.bonusType}</Text>
 							</div>
 
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Bonus Amount</Text>
+								<Text variant="body2" className="text-gray-600">
+									Bonus Amount
+								</Text>
 								<Text className="font-semibold text-green-600 text-xl">
 									{formData.amount > 0 ? formatCurrency(formData.amount) : "Not specified"}
 								</Text>
@@ -257,20 +263,26 @@ export default function AddBonusPage() {
 
 							{formData.paymentPeriod && (
 								<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-									<Text variant="body2" className="text-gray-600">Payment Period</Text>
+									<Text variant="body2" className="text-gray-600">
+										Payment Period
+									</Text>
 									<Text className="font-semibold">{formData.paymentPeriod}</Text>
 								</div>
 							)}
 
 							{formData.paymentDate && (
 								<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-									<Text variant="body2" className="text-gray-600">Payment Date</Text>
+									<Text variant="body2" className="text-gray-600">
+										Payment Date
+									</Text>
 									<Text className="font-semibold">{new Date(formData.paymentDate).toLocaleDateString()}</Text>
 								</div>
 							)}
 
 							<div className="p-4 bg-gray-50 rounded-lg space-y-2">
-								<Text variant="body2" className="text-gray-600">Status</Text>
+								<Text variant="body2" className="text-gray-600">
+									Status
+								</Text>
 								<Text className="font-semibold capitalize">{formData.status}</Text>
 							</div>
 
